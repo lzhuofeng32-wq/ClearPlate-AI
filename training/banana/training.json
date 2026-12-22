@@ -1,0 +1,16 @@
+[
+  {
+    "scale": 1,
+    "positives": 107,
+    "background": 46561,
+    "steps": 260,
+    "mean_logit": 4.65051794052124
+  },
+  {
+    "scale": 2,
+    "positives": 281,
+    "background": 10135,
+    "steps": 260,
+    "mean_logit": 3.9973795413970947
+  }
+]

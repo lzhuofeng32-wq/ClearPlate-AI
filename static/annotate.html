@@ -1,0 +1,249 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>食尽其用 · 数据标注</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5ef;color:#183a28;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0}
+header,.row,main{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,main{margin:1.4em auto;width:94%;max-width:1800px}header{justify-content:space-between;background:#172e22;color:white;border-radius:19px;padding:1em 1.35em}
+h1,h2,p{margin:0}h1{font-size:1.45em}h2{font-size:1.18em}small{font-size:.85em;color:#54715d}header small{color:#dcf7bc}
+button,input,select,a,label.pick{cursor:pointer;background:white;color:#153a24;border:1px solid #dae3d7;border-radius:13px;padding:.58em .9em;font:inherit;text-decoration:none;max-width:100%}
+button:hover,a:hover,.pick:hover,button[aria-pressed=true]{background:#204831;color:white}
+button:disabled{opacity:.45;cursor:default}.lime{background:#caf684;border-color:transparent;color:#153821;font-weight:600}
+main{align-items:start;display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,29%);gap:18px}
+section,aside{background:white;padding:1.25em;border-radius:22px;min-width:0}#viewport{height:64vh;background:radial-gradient(#34513e,#0d1e17);border-radius:16px;margin:.85em 0;overflow:auto;display:grid;position:relative}
+#stage{position:relative;margin:auto;line-height:0}#img{width:100%;pointer-events:none}#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}#overlay circle{cursor:grab}
+#placeholder{align-self:center;text-align:center;color:#e9ffd5;position:absolute;width:100%;pointer-events:none}
+#fileList{flex:1;min-width:120px;width:0}aside label{display:block;margin:.85em 0 .3em}
+aside input,aside select{width:100%}#regions{display:flex;flex-wrap:wrap;gap:.4em;max-height:145px;overflow:auto;margin-top:.7em}
+#regions button{font-size:.9em}#state{font-size:.88em;padding:.25em .75em;background:#eaf5dc;border-radius:20px}
+.box{padding:.9em 1em;background:#eff5e8;margin:.85em 0;border-radius:14px;line-height:1.7}
+#message{color:#835019;font-size:.94em;margin:.7em 0;overflow-wrap:anywhere}
+#saveBar button{flex:1}#saveBar{margin-top:1em}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#viewport{height:52vh}header,main{margin:.7em auto}body{font-size:14px}section,aside{padding:.8em}}
+#plateTags button,#foodTags button{font-size:.86em;padding:.4em .75em}.row{gap:.45em}details{margin-top:.6em}summary{cursor:pointer;color:#386c32}details>*:not(summary){margin-top:.45em}#tagStatus{color:#985219}#category{margin-bottom:.42em}#foodTags{margin:0}aside .box{font-size:.89em;margin:.65em 0}
+@media(min-width:861px){section{position:sticky;top:1em}}
+#batch{width:94%;max-width:1800px;margin:auto;background:#e2efda;padding:12px 18px;border-radius:18px}
+#batchInfo{overflow-wrap:anywhere;flex:1;min-width:215px;font-size:.93em}
+#auto,progress{accent-color:#266841}#failList{max-height:9em;overflow:auto;white-space:pre-wrap}
+#scope{max-width:9em}#batch [hidden]{display:none}#batch button{padding:.38em .8em}
+</style>
+<header><div><small id="site">食尽其用　/　绿色食堂</small><h1>餐盘轮廓标注</h1></div><div class="row"><a href="/#from-labels">返回平台</a><label class="pick">批量导入<input id="files" hidden type="file" multiple accept="image/jpeg,image/png,image/webp"></label><label class="pick">导入文件夹<input type="file" hidden multiple webkitdirectory id="folder"></label><button id="export" class="lime">导出已复核样本 ↓</button></div></header>
+<div id="batch"><div class="row"><div id="batchStart" class="row"><label><input type="checkbox" id="auto" checked> 导入时自动勾边</label><button id="detectAll" disabled>检测全部未处理照片</button></div>
+<span id="batchInfo" role="status">支持多选或整个文件夹。已有草稿和已复核照片会保留。处理时请保持页面打开。</span>
+<div class="row" id="inProgress" hidden><progress id="meter" aria-label="批处理进度"></progress><button id="pauseBatch">暂停</button><button id="stopBatch">停止</button></div><button id="retryBatch" hidden></button></div>
+<details hidden id="issues"><summary>查看失败原因</summary><div id="failList"></div></details></div>
+<main><section><div class="row"><select id="scope" hidden aria-label="显示范围"><option value="batch">本批照片</option><option value="all" selected>全部照片</option></select><button id="prev">←</button><select id="fileList" aria-label="选择图片"></select><button id="next">→</button><span id="count"></span></div>
+<div id="viewport"><div id="placeholder">上传本食堂的照片，开始标注</div><div id="stage"><img id="img" alt=""><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
+<div class="row"><button id="pen">新建选区</button><button id="edit">编辑顶点</button><button id="undo">撤销</button><button id="finish" class="lime">闭合轮廓</button><button id="zoom">放大 ＋</button><button id="fit">适应</button></div><p id="message" role="status"></p></section>
+<aside><div class="row" style="justify-content:space-between"><h2>选区与分类</h2><span id="state">未选择</span></div><label>整盘状态</label><div class="row" id="plateTags"></div><details><summary>＋ 新增或编辑标签</summary><select id="kind"><option value="food">食物类别</option><option value="status">整盘状态</option></select><select id="tagIndex"></select><input id="tagText" placeholder="输入标签名称" maxlength="22"><button id="tagSave">保存标签</button><small>自定义标签由本食堂共享。改名后原有标注同步显示新名称。</small><p id="tagStatus"></p></details><div class="box">沿食物边缘点选至少三个点，再闭合。编辑时拖动圆点调整，点击边线补点，选中圆点后可删除。</div>
+<button id="suggest">自动勾边 · 实验版</button><div id="regions"></div>
+<label for="category">当前选区类别</label><select id="category"><option value="-1">待分类</option><option value="0">米饭</option><option value="1">面食</option><option value="2">肉类</option><option value="3">蔬菜</option><option value="4">混合剩余</option></select>
+<div class="row" style="margin-top:.75em"><div class="row" id="foodTags"></div><button id="delPoint">删除顶点</button><button id="delRegion">删除选区</button></div>
+<label for="group">餐盘组号</label><input id="group" maxlength="64"><small>同一餐盘的多角度照片请填写同一组号。</small>
+<label for="split">数据划分</label><select id="split"><option value="train">训练集</option><option value="val">验证集</option><option value="test">独立测试集</option></select>
+<div class="row" id="saveBar"><button id="draft">保存草稿</button><button id="approve" class="lime">确认复核</button></div>
+<p class="box">阴影、反光、包装和餐具可能被误圈。请逐个修正并分类。仅人工复核的图片会进入导出包。</p></aside></main>
+<script>
+const $=id=>document.getElementById(id),svg=$('overlay'),note=t=>$('message').textContent=t
+let tags,statusId=-1
+function updateTags(){
+ const kind=$('kind').value,skip=kind==='food'?5:4
+ $('tagIndex').replaceChildren(new Option('新增标签',''),...tags[kind].slice(skip).map((x,i)=>new Option('改名 · '+x,i+skip)))
+ $('tagText').value=''
+}
+function tagChoices(){
+ const c=$('category'),prior=c.value
+ c.replaceChildren(new Option('待分类',-1),...tags.food.map((x,i)=>new Option(x,i)))
+ c.value=prior
+ for(const [kind,box] of [['status','plateTags'],['food','foodTags']]){
+ $(box).replaceChildren()
+ tags[kind].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t
+ b.onclick=()=>{if(kind==='status'){if(i===0&&(points.length||shapes.length))return note('选择光盘前请移除食物选区');statusId=i;change();draw()}
+ else{c.value=i;c.onchange();draw()}}
+ $(box).append(b)})
+ }
+ updateTags();draw()
+}
+$('kind').onchange=updateTags
+$('tagIndex').onchange=()=>{$('tagText').value=$('tagIndex').value===''?'':tags[$('kind').value][+$('tagIndex').value]}
+$('tagSave').onclick=()=>task(async()=>{
+ const kind=$('kind').value,j=$('tagIndex').value,name=$('tagText').value.trim()
+ try{
+ const payload={kind,name};if(j!==''){payload.index=+j;payload.previous=tags[kind][+j]}
+ tags=await call('labels/tags',payload);tagChoices()
+ $('tagStatus').textContent='标签已保存';note('请点选标签应用到当前照片或选区。')
+ }catch(e){$('tagStatus').textContent=e.message;note(e.message)}
+})
+let user,id=0,rev=0,shapes=[],points=[],sel=-1,vertex=-1,pen=true,drag=null,undo=[],zoom=1,dirty=false,lock=false
+async function call(path,payload){
+ const init={headers:{'X-Food-App':'1'}}
+ if(payload!==undefined){init.method='POST';if(payload instanceof FormData)init.body=payload;else{init.headers['Content-Type']='application/json';init.body=JSON.stringify(payload)}}
+ const r=await fetch('/api/'+path,init)
+ if(r.status===401){dirty=false;location.replace('/');throw Error('请登录')}
+ if(!r.ok){const reason=await r.json().catch(()=>({}));throw Error(typeof reason.detail==='string'?reason.detail:'操作失败，请重试')}
+ return r.json()
+}
+async function task(job){
+ if(lock)return
+ lock=true;document.querySelector('main').inert=true;note('处理中…')
+ try{await job()}catch(e){note(e.message)}finally{lock=false;document.querySelector('main').inert=false}
+}
+function change(){dirty=true;$('state').textContent='未保存'}
+function remember(){undo.push(JSON.stringify({shapes,points,sel,vertex,pen}));if(undo.length>40)undo.shift();change()}
+function resize(){if(!$('img').naturalWidth)return;const vp=$('viewport');$('stage').style.width=zoom*Math.min(vp.clientWidth,vp.clientHeight*$('img').naturalWidth/$('img').naturalHeight)+'px';draw()}
+function shape(tag,attrs){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag)
+ for(const [key,v] of Object.entries(attrs))node.setAttribute(key,v)
+ node.setAttribute('vector-effect','non-scaling-stroke');svg.append(node);return node
+}
+function draw(moving=false){
+ svg.replaceChildren()
+ const coords=arr=>arr.map(([x,y])=>[x*1000,y*1000].join(',')).join(' ')
+ shapes.forEach((r,i)=>shape('polygon',{points:coords(r.points),fill:i===sel?'#aaff5136':'#00f99a1f',stroke:i===sel?'#c5ff56':'#50f9ae','stroke-width':i===sel?3:2,'data-region':i}))
+ if(points.length)shape('polyline',{points:coords(points),fill:'none',stroke:'#ffef77','stroke-width':3})
+ const chosen=pen?points:shapes[sel]?.points||[]
+ chosen.forEach(([x,y],i)=>shape('circle',{cx:x*1000,cy:y*1000,r:Math.max(3,6/zoom)*1.7,fill:i===vertex?'#ff972a':'white',stroke:'#286143','stroke-width':1.5,'data-vertex':i}))
+ if(moving)return
+ $('regions').replaceChildren()
+ shapes.forEach((r,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+$('category').options[r.cls+1].text;b.setAttribute('aria-pressed',sel===i);b.onclick=()=>select(i);$('regions').append(b)})
+ $('category').value=shapes[sel]?.cls??$('category').value
+ $('pen').setAttribute('aria-pressed',pen);$('edit').setAttribute('aria-pressed',!pen)
+ $('finish').disabled=points.length<3;$('undo').disabled=!undo.length;$('delRegion').disabled=sel<0;$('delPoint').disabled=vertex<0||(!pen&&chosen.length<=3)
+ $('approve').textContent=statusId===0?'确认光盘':'确认复核'
+ for(const [key,idx] of [['plateTags',statusId],['foodTags',+$('category').value]])Array.from($(key).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===idx))
+}
+function select(i){if(points.length)return note('先闭合当前轮廓或撤销');sel=i;pen=false;vertex=-1;draw()}
+function xy(e){const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(n=>Math.max(0,Math.min(1,n)))}
+svg.onpointerdown=e=>{
+ if(!id||e.button!==0)return
+ const p=xy(e),target=e.target.dataset
+ if(pen){if(statusId===0)statusId=-1;if(points.length>=200)return note('单个选区最多 200 个顶点');remember();points.push(p);vertex=points.length-1;draw();return}
+ if(target.vertex!=null){remember();vertex=+target.vertex;drag=e.pointerId;svg.setPointerCapture(drag);draw();return}
+ const arr=shapes[sel]?.points
+ if(arr){
+ let best=Infinity,idx=-1
+ const rect=svg.getBoundingClientRect()
+ arr.forEach(([x,y],i)=>{const [a,b]=arr[(i+1)%arr.length],u=a-x,v=b-y,t=Math.max(0,Math.min(1,((p[0]-x)*u+(p[1]-y)*v)/(u*u+v*v||1)))
+ const dist=Math.hypot((x+t*u-p[0])*rect.width,(y+t*v-p[1])*rect.height)
+ if(dist<best){best=dist;idx=i}})
+ if(best<=10&&arr.length<200){remember();arr.splice(idx+1,0,p);vertex=idx+1;draw();return}
+ }
+ if(target.region!=null)select(+target.region)
+}
+svg.onpointermove=e=>{if(drag===e.pointerId){shapes[sel].points[vertex]=xy(e);draw(true)}}
+svg.onlostpointercapture=()=>{drag=null;draw()}
+$('pen').onclick=()=>{pen=true;sel=vertex=-1;draw()}
+$('edit').onclick=()=>select(Math.max(-1,sel<0?shapes.length-1:sel))
+$('finish').onclick=()=>{remember();shapes.push({cls:+$('category').value,points});points=[];select(shapes.length-1)}
+$('delPoint').onclick=()=>{remember();(pen?points:shapes[sel].points).splice(vertex,1);vertex=-1;draw()}
+$('delRegion').onclick=()=>{remember();shapes.splice(sel,1);sel=vertex=-1;draw()}
+$('undo').onclick=()=>{const a=JSON.parse(undo.pop());({shapes,points,sel,vertex,pen}=a);change();draw()}
+$('category').onchange=()=>{if(sel>=0){remember();shapes[sel].cls=+$('category').value;draw()}}
+$('group').oninput=$('split').onchange=change
+$('img').onload=resize;window.onresize=resize;$('fit').onclick=()=>{zoom=1;resize()};$('zoom').onclick=()=>{zoom=Math.min(5,zoom*1.45);resize()}
+function leave(){return !dirty||confirm('有未保存的选区，放弃修改？')}
+let running=false,paused=false,stop=false,failed=[],batchIds=[],rows=[],autoRun=true
+const batchInfo=t=>$('batchInfo').textContent=t
+function showList(){
+ const f=$('fileList'),all=$('scope').value==='all'
+ const byId=new Map(rows.map(r=>[r.id,r]))
+ const view=all?rows:batchIds.map(k=>byId.get(k)).filter(Boolean)
+ const opts=document.createDocumentFragment()
+ for(const x of view)opts.append(new Option((x.done?'✓ ':'○ ')+(tags.status[x.status]||(x.rev?'待复核':'待检测'))+' · '+x.name,x.id))
+ f.replaceChildren(opts)
+ $('count').textContent=view.filter(r=>r.done).length+' / '+view.length+' 已复核'
+ $('detectAll').disabled=!rows.some(x=>!x.rev&&!x.done)
+}
+async function list(prefer){
+ rows=await call('labels')
+ showList()
+ const f=$('fileList')
+ if(prefer)f.value=prefer
+ if(f.selectedIndex<0)f.selectedIndex=0
+ if(f.value)await openPic(f.value);else note('尚无照片，请点击右上角导入。')
+}
+$('scope').onchange=()=>{if(!leave()){$('scope').value=$('scope').value==='all'?'batch':'all';return}
+ task(async()=>{showList();await openPic($('fileList').value)})}
+$('pauseBatch').onclick=()=>{paused=!paused;$('pauseBatch').textContent=paused?'继续':'暂停'}
+$('stopBatch').onclick=()=>{stop=true;paused=false;batchInfo('处理完当前图片后停止…')}
+$('retryBatch').onclick=()=>runBatch(failed,autoRun,true)
+$('detectAll').onclick=()=>runBatch(rows.filter(x=>!x.rev&&!x.done).map(x=>({key:x.id,name:x.name})),true)
+for(const input of [$('files'),$('folder')])input.onchange=()=>{
+ const jobs=Array.from(input.files).filter(f=>/\.(jpe?g|png|webp)$/i.test(f.name)||['image/jpeg','image/png','image/webp'].includes(f.type)).map(file=>({file,name:file.name}))
+ input.value=''
+ if(!jobs.length)return batchInfo('请选择 JPG、PNG 或 WebP 照片。')
+ runBatch(jobs,$('auto').checked)
+}
+async function runBatch(jobs,detect,retry=false){
+ if(lock||running||!jobs.length)return
+ if(dirty)return batchInfo('当前选区有修改，请先保存草稿再开始批处理。')
+ running=true;paused=stop=false;autoRun=detect;failed=[]
+ const ids=new Set(retry?batchIds:[])
+ let i=0,found=0,empty=0,skipped=0,errors=0
+ const stats=()=>[i+' / '+jobs.length,detect?'已勾边 '+found+' · 未检出 '+empty:'仅导入','跳过 '+skipped,'失败 '+errors].join('　')
+ $('meter').max=jobs.length;$('meter').value=0
+ $('inProgress').hidden=false;$('retryBatch').hidden=true;$('issues').hidden=true;$('failList').textContent=''
+ $('pauseBatch').textContent='暂停'
+ const header=document.querySelector('header')
+ header.inert=true;$('batchStart').inert=true
+ try{
+ await task(async()=>{
+ for(const job of jobs){
+ while(paused&&!stop)await new Promise(r=>setTimeout(r,200))
+ if(stop)break
+ batchInfo(stats()+'　'+job.name)
+ try{
+ if(!job.key){
+ if(job.file.size>8388608)throw Error('超过 8 MB')
+ const form=new FormData();form.append('image',job.file)
+ job.key=(await call('labels',form)).id
+ }
+ const key=job.key
+ const duplicate=ids.has(key)&&!retry
+ ids.add(key)
+ if(duplicate)skipped++
+ else if(detect){
+ const d=await call('labels/'+key)
+ if(d.done||d.rev!==0||d.regions.length)skipped++
+ else{
+ const polys=await call('labels/'+key+'/suggest',{})
+ await call('labels/'+key,{rev:d.rev,group:d.group,split:d.split,status:-1,done:false,regions:polys.map(points=>({cls:-1,points}))})
+ if(polys.length)found++;else empty++
+ }
+ }
+ }catch(e){
+ failed.push(job);errors++
+ $('issues').hidden=false
+ $('failList').append(document.createTextNode(job.name+' · '+e.message+'\n'))
+ }
+ $('meter').value=++i
+ }
+ if(stop)failed.push(...jobs.slice(i))
+ batchIds=[...ids]
+ $('scope').hidden=!batchIds.length;$('scope').value=batchIds.length?'batch':'all'
+ batchInfo((stop?'已停止　':'已完成　')+stats()+(empty?'　未检出仍需人工确认。':''))
+ await list(batchIds[0]||id)
+ })
+ }finally{
+ running=false;header.inert=false;$('batchStart').inert=false;$('inProgress').hidden=true
+ $('retryBatch').hidden=!failed.length;$('retryBatch').textContent='重试未完成的 '+failed.length+' 张'
+ }
+}
+async function openPic(key){
+ const d=await call('labels/'+key);id=+key;statusId=d.status??-1;rev=d.rev;shapes=d.regions;points=[];undo=[];pen=!shapes.length;sel=pen?-1:0;vertex=-1;zoom=1;dirty=false
+ $('placeholder').hidden=true;$('group').value=d.group;$('split').value=d.split;$('state').textContent=d.done?'已复核':'待复核'
+ $('fileList').value=id;$('img').src='/api/labels/'+id+'/image';$('category').value='-1';note(d.name+(!d.done&&d.rev&&statusId===-1?(shapes.length?' · 请修正轮廓，选择整盘状态和各选区类别。':' · 暂无选区，请检查是否漏检，光盘需手动确认。'):''));draw()
+}
+$('fileList').onchange=e=>{if(leave())task(()=>openPic(e.target.value));else e.target.value=id}
+for(const [name,step] of [['prev',-1],['next',1]])$(name).onclick=()=>{const f=$('fileList'),entry=f.options[f.selectedIndex+step];if(entry&&leave())task(()=>openPic(entry.value))}
+
+$('suggest').onclick=()=>{if(!id||points.length)return note('请先打开照片并闭合轮廓');if(shapes.length&&!confirm('用模型草稿替换当前选区？可撤销。'))return
+ task(async()=>{const result=await call('labels/'+id+'/suggest',{});if(!result.length)return note('模型没有找到明显区域，请手工标注');remember();if(statusId===0)statusId=-1;shapes=result.map(points=>({cls:-1,points}));select(0);note('草稿已生成，请逐个选区检查边界并分类。')})}
+function save(done){
+ if(!id||points.length)return note('请先打开图片并闭合当前轮廓')
+ if(done&&statusId===0&&!confirm('确认光盘并将它作为无目标负样本？'))return
+ if(done&&statusId>0&&!shapes.length&&!confirm('只保存整盘标签，不将这张图作为空盘训练，继续吗？'))return
+ task(async()=>{const result=await call('labels/'+id,{rev,done,group:$('group').value.trim(),split:$('split').value,regions:shapes,status:statusId,empty:statusId===0});rev=result.rev;dirty=false;await list(id);note(done?'已复核，可导出。':'已保存草稿。')})
+}
+$('approve').onclick=()=>save(true);$('draft').onclick=()=>save(false)
+$('export').onclick=()=>{if(dirty)return note('请先保存当前修改');if(!$('count').textContent.match(/^[1-9]/))return note('尚无已复核样本');location.href='/api/labels/export'}
+window.onbeforeunload=e=>{if(dirty||running){e.preventDefault();e.returnValue=''}}
+task(async()=>{user=(await call('session')).user;if(!user)return location.replace('/');$('site').textContent='食尽其用　/　'+user.canteen;tags=await call('labels/tags');tagChoices();await list(location.hash.slice(1))})
+</script></html>

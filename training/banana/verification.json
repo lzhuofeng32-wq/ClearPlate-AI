@@ -1,0 +1,30 @@
+{
+  "detections": [
+    {
+      "category": "香蕉",
+      "confidence": 0.9888207912445068,
+      "xyxy": [
+        112.2991473858173,
+        66.44022428072415,
+        2865.796594619751,
+        2670.0
+      ]
+    }
+  ],
+  "iou": 0.9112041950827506,
+  "val": {
+    "count": 4,
+    "false_positives": 0,
+    "changed": 0
+  },
+  "test": {
+    "count": 4,
+    "false_positives": 0,
+    "changed": 0
+  },
+  "train": {
+    "count": 24,
+    "false_positives": 0,
+    "changed": 0
+  }
+}

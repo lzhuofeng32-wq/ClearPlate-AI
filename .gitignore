@@ -1,0 +1,16 @@
+.DS_Store
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.log
+*.env
+.env.*
+*.key
+*private*.pem
+/data/
+*.db
+*.db-*
+*.sqlite*
+/ui-backups/
+/training/banana/uv-arm

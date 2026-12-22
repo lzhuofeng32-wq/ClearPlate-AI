@@ -1,0 +1,13 @@
+[Unit]
+Description=Foodwaste monitoring station
+
+[Service]
+Type=simple
+WorkingDirectory=%h/foodwaste
+ExecStart=%h/foodwaste/.venv/bin/python %h/foodwaste/app.py
+Restart=on-failure
+RestartSec=4
+UMask=0077
+
+[Install]
+WantedBy=default.target

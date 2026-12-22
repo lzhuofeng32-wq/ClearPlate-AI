@@ -1,0 +1,6 @@
+numpy==2.5.5
+onnx==1.19.1
+pillow==13.0.0
+torch==2.9.1
+torchvision==0.24.1
+ultralytics==8.4.234

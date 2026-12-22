@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>食见未来 · 代码维修</title>
+<style>:root{color-scheme:dark}body{background:#101914;color:#eef6ee;font:16px system-ui;margin:25px auto;padding:0 16px;max-width:1100px}textarea,pre{box-sizing:border-box;width:100%;background:#18241f;color:#e2f5e6;padding:12px;font:14px/1.5 monospace;tab-size:4}textarea{height:52vh;white-space:pre}pre{white-space:pre-wrap;overflow-wrap:anywhere}button,select{padding:8px;margin:4px}output{display:block;margin:8px;color:#f1d996}</style>
+<h1>代码维修</h1><label>项目文件 <select id="file"><option>app.py</option><option>devices.py</option><option>onnx_detector.py</option><option>static/index.html</option></select></label>
+<p>修改 Python 文件会重启监测服务。重启前先保存待确认的餐盘记录。</p>
+<textarea id="code" aria-label="源代码" spellcheck="false"></textarea>
+<button id="check">检查并查看差异</button><button id="apply" disabled>应用修复</button><button id="undo">恢复上一个版本</button><output id="msg" role="status"></output><pre id="diff"></pre>
+<script>
+const el=id=>document.getElementById(id);let name='',version='',original='',checked=false;
+function reset(){checked=false;el('apply').disabled=true;}
+async function read(){const next=el('file').value;if(name&&el('code').value!==original&&!confirm('放弃当前草稿？')){el('file').value=name;return;}
+ const r=await fetch('/file?name='+encodeURIComponent(next));if(!r.ok)throw Error('读取失败');const d=await r.json();name=next;version=d.version;original=d.text;el('code').value=original;el('diff').textContent='';el('msg').textContent='已读取 '+name;reset();}
+async function action(op){if(op==='undo'&&!confirm('恢复该文件上一个保存版本？'))return;
+ const r=await fetch('/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,version,text:el('code').value})});const d=await r.json();if(!r.ok)throw Error(d.error);
+ el('diff').textContent=d.diff||'没有差异';if(op==='check'){checked=Boolean(d.diff);el('msg').textContent=name.endsWith('.py')?'Python 语法检查通过':'请核对页面差异';}
+ else{version=d.version;original=d.text;el('code').value=original;reset();el('msg').textContent=op==='undo'?'已恢复':'修复已生效';}}
+async function run(fn){const controls=[...document.querySelectorAll('button,select,textarea')];controls.forEach(e=>e.disabled=true);try{await fn();}catch(e){reset();el('msg').textContent=e.message;}finally{controls.forEach(e=>e.disabled=false);el('apply').disabled=!checked;}}
+el('file').onchange=()=>run(read);el('code').oninput=reset;for(const op of ['check','apply','undo'])el(op).onclick=()=>run(()=>action(op));run(read);
+</script></html>

@@ -1,0 +1,11 @@
+names:
+- rice
+- noodles
+- vegetable
+- meat
+- mixed
+- banana
+path: /home/linzhuofeng/foodwaste/training/banana/yolo
+test: images/test
+train: images/train
+val: images/val
