@@ -1,12 +1,10 @@
 """Project editor served on a private Unix socket, forwarded over SSH."""
-import ast
 import difflib
 import hashlib
 import json
 import os
 import socketserver
 import subprocess
-import sys
 import tempfile
 import time
 from http.server import BaseHTTPRequestHandler
