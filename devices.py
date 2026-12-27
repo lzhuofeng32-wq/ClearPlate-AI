@@ -17,7 +17,7 @@ class Camera:
     def frame(self):
         with self.lock:
             driver = self.config["driver"]
-            size = (self.config["width"], self.config["height"])
+            size = (self.config.get("width", 640), self.config.get("height", 480))
             if driver == "mock":
                 image = Image.new("RGB", size, "#334947")
                 ImageDraw.Draw(image).text((24, 24), "MOCK CAMERA", fill="white")
