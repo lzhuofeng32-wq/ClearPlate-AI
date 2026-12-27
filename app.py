@@ -102,7 +102,7 @@ async def lifespan(app):
         camera.close()
 
 
-app = FastAPI(title="食尽其用", lifespan=lifespan)
+app = FastAPI(title="智眼识余", lifespan=lifespan)
 from xiaosui import attach
 attach(app)
 attach_auth(app,dbfile)

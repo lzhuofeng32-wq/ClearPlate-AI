@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>食尽其用 · 数据标注</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>智眼识余 · 数据标注</title>
 <style>
 *{box-sizing:border-box}body{background:#f2f5ef;color:#183a28;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0}
 header,.row,main{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,main{margin:1.4em auto;width:94%;max-width:1800px}header{justify-content:space-between;background:#172e22;color:white;border-radius:19px;padding:1em 1.35em}
@@ -24,7 +24,7 @@ aside input,aside select{width:100%}#regions{display:flex;flex-wrap:wrap;gap:.4e
 #auto,progress{accent-color:#266841}#failList{max-height:9em;overflow:auto;white-space:pre-wrap}
 #scope{max-width:9em}#batch [hidden]{display:none}#batch button{padding:.38em .8em}
 </style>
-<header><div><small id="site">食尽其用　/　绿色食堂</small><h1>餐盘轮廓标注</h1></div><div class="row"><a href="/#from-labels">返回平台</a><label class="pick">批量导入<input id="files" hidden type="file" multiple accept="image/jpeg,image/png,image/webp"></label><label class="pick">导入文件夹<input type="file" hidden multiple webkitdirectory id="folder"></label><button id="export" class="lime">导出已复核样本 ↓</button></div></header>
+<header><div><small id="site">智眼识余　/　绿色食堂</small><h1>餐盘轮廓标注</h1></div><div class="row"><a href="/#from-labels">返回平台</a><label class="pick">批量导入<input id="files" hidden type="file" multiple accept="image/jpeg,image/png,image/webp"></label><label class="pick">导入文件夹<input type="file" hidden multiple webkitdirectory id="folder"></label><button id="export" class="lime">导出已复核样本 ↓</button></div></header>
 <div id="batch"><div class="row"><div id="batchStart" class="row"><label><input type="checkbox" id="auto" checked> 导入时自动勾边</label><button id="detectAll" disabled>检测全部未处理照片</button></div>
 <span id="batchInfo" role="status">支持多选或整个文件夹。已有草稿和已复核照片会保留。处理时请保持页面打开。</span>
 <div class="row" id="inProgress" hidden><progress id="meter" aria-label="批处理进度"></progress><button id="pauseBatch">暂停</button><button id="stopBatch">停止</button></div><button id="retryBatch" hidden></button></div>
@@ -245,5 +245,5 @@ function save(done){
 $('approve').onclick=()=>save(true);$('draft').onclick=()=>save(false)
 $('export').onclick=()=>{if(dirty)return note('请先保存当前修改');if(!$('count').textContent.match(/^[1-9]/))return note('尚无已复核样本');location.href='/api/labels/export'}
 window.onbeforeunload=e=>{if(dirty||running){e.preventDefault();e.returnValue=''}}
-task(async()=>{user=(await call('session')).user;if(!user)return location.replace('/');$('site').textContent='食尽其用　/　'+user.canteen;tags=await call('labels/tags');tagChoices();await list(location.hash.slice(1))})
+task(async()=>{user=(await call('session')).user;if(!user)return location.replace('/');$('site').textContent='智眼识余　/　'+user.canteen;tags=await call('labels/tags');tagChoices();await list(location.hash.slice(1))})
 </script></html>

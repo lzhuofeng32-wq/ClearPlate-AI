@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>食尽其用——面向绿色食堂的餐盘剩余智能识别与减废分析平台</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231b462e'/%3E%3Cpath d='M7 24Q5 9 25 6Q26 24 10 23L20 12Z' fill='%23c5f668'/%3E%3C/svg%3E">
+<title>智眼识余——面向绿色食堂的餐盘剩余智能识别与减废分析平台</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231b462e'/%3E%3Cpath d='M7 24Q5 9 25 6Q26 24 10 23L20 12Z' fill='%23c5f668'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{--a:#a9f66b;--b:#54e5bf;--dim:#a2b8b4;--line:#29413f;color-scheme:dark;font:clamp(14px,1.06vw,20px)/1.5 "Microsoft YaHei",system-ui,sans-serif;color:#f3fbf7;background:#081312}
@@ -513,7 +513,7 @@ body:not(.home) #demoAccounts,body:not(.visitor) #demoAccounts{display:none}
 #cover #xsLaunch{overflow:visible}
 </style>
 <body class="home">
-<header><div class="tools"><button class="logo" id="brand" aria-label="返回首页"><svg viewBox="0 0 40 40"><path d="M36 20a16 16 0 1 1-16-16M31 23a11 11 0 1 1-14-14M18 22 30 10"/><path fill="currentColor" d="M21 18Q18 6 36 4Q36 20 21 18Z"/></svg>食尽其用</button><small class="subtitle">绿色食堂</small></div>
+<header><div class="tools"><button class="logo" id="brand" aria-label="返回首页"><svg viewBox="0 0 40 40"><path d="M36 20a16 16 0 1 1-16-16M31 23a11 11 0 1 1-14-14M18 22 30 10"/><path fill="currentColor" d="M21 18Q18 6 36 4Q36 20 21 18Z"/></svg>智眼识余</button><small class="subtitle">绿色食堂</small></div>
 <nav><button id="home" aria-selected="true">首页</button><button aria-selected="false">现场监测</button><button aria-selected="false">减废分析</button><button aria-selected="false">图片测试</button><button aria-selected="false">食堂配置</button><button aria-selected="false" id="sceneTab">场景展示</button></nav>
 <div class="tools"><time></time><button id="account">食堂登录</button><button id="replay" aria-label="重播开场" title="重播开场"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m1-3 6 4-6 4z"/></svg></button><button id="full" aria-label="切换全屏" title="切换全屏"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/></svg></button></div></header>
 <dialog id="accountBox">
@@ -541,7 +541,7 @@ body:not(.home) #demoAccounts,body:not(.visitor) #demoAccounts{display:none}
 </section><p id="acctMsg" role="status"></p></dialog><div id="demoBanner" hidden><span></span><button id="quitDemo">退出演示</button></div>
 <dialog id="practice" class="card"><div class="row"><h2>采集练习 · 模拟数据</h2><button id="practiceClose">关闭</button></div><div id="practicePic"></div><p>观察示意图，选择需要复核的剩菜。练习不调用相机和称重台。</p><div class="controls"><button>米饭</button><button>蔬菜</button><button>肉类</button></div><p id="practiceNote"></p></dialog><section id="cover">
 <div class="eyebrow">绿色食堂　/　餐盘回收站</div>
-<h1 aria-label="食尽其用——面向绿色食堂的餐盘剩余智能识别与减废分析平台">食尽其用</h1>
+<h1 aria-label="智眼识余——面向绿色食堂的餐盘剩余智能识别与减废分析平台">智眼识余</h1>
 <p>——面向<em>绿色食堂</em>的餐盘剩余<br>智能识别与减废分析平台</p>
 <button id="xsLaunch" aria-label="和小穗 AI 语音对话"><svg viewBox="0 0 180 166" role="img" aria-label="小穗 AI 语音伙伴">
 <defs>
@@ -767,7 +767,7 @@ body:not(.home) #demoAccounts,body:not(.visitor) #demoAccounts{display:none}
 <label>API Key<input required type="password" id="apiKey" autocomplete="off"></label>
 <small>密钥仅保留在当前页面内存，刷新后清除。每次发送前确认目标和数据范围。请只在可信设备和网络中使用。</small>
 <p id="apiNotice" role="status"></p><div class="controls"><button class="primary">保存并使用</button><button type="button" id="removeConfig">清除配置</button></div></form></dialog>
-<div id="intro" hidden><canvas id="hero" width="920" height="680"></canvas><b>食尽其用</b><p>——面向绿色食堂的餐盘剩余<br>智能识别与减废分析平台</p><button>跳过开场　→</button></div>
+<div id="intro" hidden><canvas id="hero" width="920" height="680"></canvas><b>智眼识余</b><p>——面向绿色食堂的餐盘剩余<br>智能识别与减废分析平台</p><button>跳过开场　→</button></div>
 <script>
 async function initialize(auth){
 
@@ -813,7 +813,7 @@ function accountOpen(){
  el('signin').hidden=!!who;el('profile').hidden=!who
  el('setupFields').hidden=!auth.setup
  el('acctTitle').textContent=who?who.canteen:auth.setup?'初始化食堂账号':'登录食堂'
- el('roleTag').textContent=who?roleNames[who.role]+'　/　'+who.name:'食尽其用　/　绿色食堂'
+ el('roleTag').textContent=who?roleNames[who.role]+'　/　'+who.name:'智眼识余　/　绿色食堂'
  el('loginSubmit').textContent=auth.setup?'创建负责人并进入':'登录工作台　↗'
  el('toTeam').hidden=!manager;el('newSite').hidden=who?.role!=='owner'
  if(auth.setup){const pw=el('signin').elements.password;pw.minLength=12;pw.placeholder='设置至少 12 位密码';pw.autocomplete='new-password'}
@@ -1696,7 +1696,7 @@ el('exportData').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));a.download=sourceName.slice(0,4)+'-'+el('group').value+'-'+periodText+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 
-const defaults={brandText:'食尽其用',subText:'面向绿色食堂的餐盘剩余智能识别与减废分析平台',station:'绿色食堂　/　餐盘回收站',scene:'meal',defaultView:'每日趋势',autoPlay:true}
+const defaults={brandText:'智眼识余',subText:'面向绿色食堂的餐盘剩余智能识别与减废分析平台',station:'绿色食堂　/　餐盘回收站',scene:'meal',defaultView:'每日趋势',autoPlay:true}
 const settingsKey='canteen.show.v1'
 function fillEdit(p){
  for(const id in defaults)el(id)[id==='autoPlay'?'checked':'value']=p[id]??defaults[id]
@@ -1887,7 +1887,7 @@ el('kSave').onclick=async()=>{
 }
 el('kRestore').onclick=()=>{kLoad(kitchen);kStatus('已还原至上次保存')}
 el('kExport').onclick=()=>{
- try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(kitchenCheck(kDraft),null,2)],{type:'application/json'}));a.download='食尽其用-采集与分析.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);kStatus('已导出当前草稿 · 不含台账和密钥')}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(kitchenCheck(kDraft),null,2)],{type:'application/json'}));a.download='智眼识余-采集与分析.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);kStatus('已导出当前草稿 · 不含台账和密钥')}
  catch(e){kStatus(e.message)}
 }
 el('kImport').onclick=()=>el('kFile').click()
@@ -2126,7 +2126,7 @@ async function sharedAnswer(question,context,bubble){
 function instant(q){
  const cleaned=q.replace(/[！？?！。～~，,\s]/g,'')
  if(/^(你好|嗨|哈喽|hello|hi|早上好|晚上好|小穗)$/i.test(cleaned))return '你好呀！我是小穗。你可以问我怎么减少午餐浪费，也可以让我帮你读一读图表。'
- if(/^(你好)?(小穗)?(你是谁|你叫(什么|啥)(名字)?|你的名字(是(什么|啥))?|介绍一下你自己)(呀|啊|呢|吗)?$/.test(cleaned))return '我叫小穗，是「食尽其用」的绿色食堂减废助手。穗是稻穗的穗。'
+ if(/^(你好)?(小穗)?(你是谁|你叫(什么|啥)(名字)?|你的名字(是(什么|啥))?|介绍一下你自己)(呀|啊|呢|吗)?$/.test(cleaned))return '我叫小穗，是「智眼识余」的绿色食堂减废助手。穗是稻穗的穗。'
  if(/^(小穗)?(你(都|还)?(可以|会|能)(干|做|帮我做)?(什么|啥)|你有(什么|哪些)功能)(呀|啊|呢|吗)?$/.test(cleaned))return '我可以回答节粮问题、比较各餐次的盘均剩余、查找常被标注的剩菜，还能和你一起设计小份试供方案。没有台账也能聊。'
  return ''
 }
