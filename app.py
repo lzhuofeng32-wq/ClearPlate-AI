@@ -3,8 +3,6 @@ from collections import deque
 from contextlib import contextmanager
 import xiaosui
 times = deque(maxlen=50)
-state_lock=threading.Lock() if False else None
-priority_path = Path('/run/user') if False else None
 from fastapi import UploadFile, File
 from PIL import ImageOps
 import csv
@@ -29,7 +27,7 @@ from PIL import Image
 from devices import Camera, Scale, jpeg
 
 ROOT = Path(__file__).resolve().parent
-cfg = yaml.safe_load(Path(os.getenv("FOOD_CONFIG", ROOT/"config.yaml")).read_text())
+cfg = yaml.safe_load(Path(os.getenv("FOOD_CONFIG", ROOT/"config.yaml")).read_text(encoding="utf-8"))
 data = Path(os.getenv("FOOD_DATA", ROOT/"data"))
 images = data/"images"
 images.mkdir(parents=True, exist_ok=True)
@@ -45,9 +43,12 @@ else:
 pending = OrderedDict()
 gate = threading.RLock()
 state_lock=threading.Lock()
-priority_path=Path('/run/user') / str(os.getuid()) / 'xiaosui-vision.sock'
+priority_path = Path('/run/user') / str(os.getuid()) / 'xiaosui-vision.sock' if hasattr(os, "getuid") else None
 @contextmanager
 def visual_slot():
+    if priority_path is None:
+        yield False
+        return
     with socket.socket(socket.AF_UNIX) as conn:
         conn.settimeout(.03)
         try:
@@ -68,7 +69,7 @@ def stats():
         temp=None
     return dict(name=weights.name,size=cfg['model']['image_size'],confidence=cfg['model']['confidence'],
                 iou=cfg['model'].get('nms_iou',.7),samples=len(values),temperature=temp,
-                last=events[-1] if values else None,chat=xiaosui.running.is_set(),priority=priority_path.exists(),
+                last=events[-1] if values else None,chat=xiaosui.running.is_set(),priority=bool(priority_path and priority_path.exists()),
                 median=round(statistics.median(values),1) if values else None,
                 p95=values[math.ceil(.95*len(values))-1] if values else None)
 
@@ -101,7 +102,7 @@ async def lifespan(app):
         camera.close()
 
 
-app = FastAPI(title="食尽其用", lifespan=lifespan)
+app = FastAPI(title="智眼识余", lifespan=lifespan)
 from xiaosui import attach
 attach(app)
 attach_auth(app,dbfile)

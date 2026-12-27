@@ -1,4 +1,10 @@
 .DS_Store
+.coverage*
+reports/
+.pytest_cache/
+.ruff_cache/
+dist/
+config.local.yaml
 .venv/
 env/
 __pycache__/

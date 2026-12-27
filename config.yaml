@@ -1,7 +1,7 @@
 server: {host: 0.0.0.0, port: 8000}
 camera: {driver: poe_eth, url: "http://192.168.77.2/stream", source: 192.168.77.1}
 weight:
-  port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_DC:B4:D9:74:E7:60-if00
+  port: /dev/serial/by-id/REPLACE_WITH_STATION_PORT
   baud_rate: 115200
   stability_window: 5
   stability_threshold_g: 2

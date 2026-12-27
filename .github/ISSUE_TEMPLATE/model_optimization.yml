@@ -1,0 +1,30 @@
+name: 模型优化
+description: 提交模型优化，请勿附个人信息、密钥或设备标识
+title: "[Enhancement] "
+labels: ["Enhancement"]
+body:
+  - type: textarea
+    attributes:
+      label: 模型版本及阈值
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 脱敏样本分组及错误类型
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 基线与候选方案
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 独立测试集和验收标准
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 优先级、模块、负责人编号、验收编号与 Sprint
+    validations:
+      required: true

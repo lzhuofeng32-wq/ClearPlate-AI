@@ -1,5 +1,5 @@
 """Tenant-scoped polygon drafts and reviewed dataset export."""
-import io,hashlib,json,math,re,tempfile,zipfile
+import io,hashlib,json,re,tempfile,zipfile
 from pathlib import Path
 from PIL import Image,ImageOps
 from fastapi import UploadFile,File,HTTPException
