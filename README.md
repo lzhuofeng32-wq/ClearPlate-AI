@@ -4,6 +4,8 @@
 
 **基于边缘智能的餐盘剩余识别与供餐决策支持平台**
 
+[研发看板](https://github.com/users/qianwen00/projects/3/views/2) · [Wiki](https://github.com/lzhuofeng32-wq/ClearPlate-AI/wiki) · [成员分工](https://github.com/users/qianwen00/projects/3/views/4) · [迭代计划](https://github.com/users/qianwen00/projects/3/views/5) · [待评审任务](https://github.com/users/qianwen00/projects/3/views/8)
+
 [模拟启动](#快速启动) · [系统架构](docs/architecture.md) · [工位部署](docs/deployment.md) · [接口](docs/development.md) · [测试](docs/testing.md) · [更新记录](CHANGELOG.md)
 
 </div>
