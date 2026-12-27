@@ -1,44 +1,78 @@
-# 食见未来 · 单站餐盘监测
-在树莓派同一局域网内打开 [监测台](http://Frank.local:8000)。树莓派用户目录下的 foodwaste 是运行目录。静态网页、API、检测模型、图片与记录均在本机。云端训练入口见 train.py，多站点同步属于后续扩展。
+<div align="center">
 
-## 现场操作
-1. 固定俯拍位置，查看实时预览和重量状态。先用已知砝码核实当前设备读数。
-2. 放空盘、等稳定、点击“空盘去皮”。换成同一餐盘的餐后状态。
-3. 点击“拍摄并识别”，核对检测框，等重量稳定后保存。每条记录使用保存时树莓派实际读到的净重。
-4. 检查今日盘数和最近记录，点击“导出 CSV”。估算碳足迹为整盘净重（kg）乘配置因子；因子随记录保存。重量未校准时仅作调试。
+# 智眼识余
 
-## 运行环境与重新部署
-Pi 5、Raspberry Pi OS 64 位、系统 Python 3.13、OV5647 与 Picamera2。ESP32-S3 通过 config.yaml 内的 by-id 路径发送 ASCII 行（Weight: 125.00），9600 波特。需访问摄像头及串口的权限。换板时更新串口路径。USB 摄像头可设 driver 为 uvc，并安装 OpenCV。
-在项目放入 ~/foodwaste 后执行：
+**基于边缘智能的餐盘剩余识别与供餐决策支持平台**
 
-```sh
-cd ~/foodwaste
-python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -r requirements.txt
-mkdir -p ~/.config/systemd/user
-cp foodwaste.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now foodwaste
-loginctl show-user "$USER" -p Linger
+[模拟启动](#快速启动) · [系统架构](docs/architecture.md) · [工位部署](docs/deployment.md) · [接口](docs/development.md) · [测试](docs/testing.md) · [更新记录](CHANGELOG.md)
+
+</div>
+
+食堂想知道下一餐该少备多少、哪些菜可以改成小份。回收台的秤能量出整盘剩余，照片能帮助辨认食物，二者各有边界。智眼识余在树莓派上把识别结果、标注图和保存时的净重记到同一条记录，供管理人员按餐次核查。
+
+**当前阶段**　单站采集与标注已有实现，设备桥接和现场精度待验证。米饭复核周报、菜单搭配与出锅批次调整前后的对照评估列入后续迭代。
+
+## 一次采集如何完成
+
+1. 固定白底餐盘俯拍位置。1号用已知砝码核对读数，放空盘等稳定后点击“空盘去皮”。
+2. 放入餐后盘，拍摄识别并核对检测框。系统检查读数稳定性、照片来源和提交人，拒绝重复保存同一推理结果。
+3. 查看当日盘数、最近记录及 CSV。碳排估算使用整盘净重（kg）乘以随记录保存的因子。未校准读数只用于调试，单菜重量不可从整盘净重直接得出。
+
+## 系统架构
+
+```mermaid
+flowchart LR
+  CAM[PoE 摄像机] -->|网线图像流| PI[树莓派 5B]
+  S[ESP32-S3 称重模块] -->|主机串口或待核实的桥接| PI
+  PI --> API[FastAPI]
+  API <--> AI[ONNX 检测与辅助轮廓]
+  API --> DB[(SQLite 与图片)]
+  API <--> WEB[监测台与标注页]
+  API --> CHAT[小穗本机问答服务]
+  DB -.规划.-> R[人工复核与周报]
+  R -.规划.-> D[供餐试行与效果对照]
 ```
-本机已确认 Linger=yes。其他主机需要无人登录开机运行时，管理员可用 loginctl enable-linger 用户名。日志用 journalctl --user -u foodwaste。服务重启用 systemctl --user restart foodwaste。单进程独占摄像头和串口。修改 config.yaml 后重启生效。
 
-## 模型与复现
-models/tray-baseline.onnx 在树莓派上通过 ONNX Runtime CPU 执行。PT 权重、最后一轮权重、训练参数、曲线数值和测试指标同目录保存。检测分辨率 416，置信度阈值 0.35。类别顺序固定为米饭、面食、蔬菜、肉类、混合剩余；本次最后一类缺少训练实例。示范模型在本校餐盘上的准确度未知，独立测试 4 张照片来自同一测试餐盘。
-  
-本次实验在 Mac CPU 用 YOLO11n 预训练权重微调，实际工具版本保存在 models/training-environment.txt。按餐盘编号切分方式见同批交付的 datasets。再训练时在单独的训练环境安装 ultralytics、onnx；用 train.py 接受 --data、--model、--epochs、--imgsz、--batch、--device。用新采集的本校数据对比 YOLO11n 与 YOLO26n，至少人工复核 100 张独立现场照片，再决定正式版本。ONNX 推理适配器支持静态输入、单图、YOLO11 原始输出；更换模型架构需检查输出布局。使用原生 PT 后端时，需额外安装与权重兼容的 ultralytics 和 torch。
-  
-采集本站样本可以在 Mac 终端执行下列命令，以日期和餐盘编号组织照片，另外记录采集场次、盘号与是否空盘。后续在 CVAT 或 Roboflow 标框。
-```sh
-curl --fail http://Frank.local:8000/api/camera.jpg -o tray001-after.jpg
+|能力|实现与适用范围|
+|---|---|
+|终端|M5Stack Unit PoE CAM-W 与树莓派通过网线连接。现场描述为相机扩展串口接秤，当前程序还需主机串口。详见[硬件核验](docs/hardware.md)|
+|视觉|YOLO 系列训练、ONNX Runtime CPU 推理，按需生成二值掩膜辅助标注。U-Net 训练来源待核验|
+|平台|Python、FastAPI、SQLite、HTML、CSS、JavaScript，按站点管理账号、记录、图片与导出|
+|决策|已有今日分类合计和小穗问答入口。未检出不等于无米饭，周报将以人工确认结果计算有效样本|
+
+## 快速启动
+
+从源码运行，建议 Python 3.12。以下为 Windows PowerShell，Linux 将 .venv/Scripts/python 换成 .venv/bin/python。
+
+```powershell
+git clone https://github.com/lzhuofeng32-wq/ClearPlate-AI.git
+cd ClearPlate-AI
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python tools/simulate.py
 ```
 
-## 称重固件与校准
-设备已有固件输出可解析重量。firmware/esp32_hx711 是随项目提供的备选 Arduino 程序。引脚沿用指南的 DOUT=GPIO16、SCK=GPIO4，实际接线待核对。使用与 ESP32 兼容的信号电平、Arduino ESP32-S3 板支持包、HX711 by bogde 和 USB CDC On Boot。首次校准的系数为零时，备选固件仅输出 Raw。分别记录空载与已知砝码稳定时的多次读数均值，将两者之差除以砝码克数，填回 COUNTS_PER_GRAM。设定传感器额定量程，再编译和烧录。上电时卸载平台。备用固件未覆盖设备现有固件。
-  
-将 0、100、500、1000、2000 g 的加载、卸载与重复读数记入验收记录，砝码重量不得超过实际量程。测试中断开串口或摄像头应产生可见异常，恢复后检查读数。设备精度与标定须由现场实测决定。
+在浏览器输入 `127.0.0.1:8010`。首次用终端生成的临时初始化码创建账号，切勿投屏该码。模拟数据独立存放于 data/simulation，按 Ctrl+C 退出。预发布部署包直接按[备用工位说明](docs/deployment.md)运行 app.py。
 
-## 测试和备份
-用 .venv/bin/pip install httpx 后运行 .venv/bin/python tests/test_workflow.py。测试使用临时 SQLite、模拟重量和显式测试模型。独立模拟页面可复制 config.yaml，设置 camera.driver 为 mock、weight.port 为 MOCK，以 FOOD_CONFIG 和独立 FOOD_DATA 启动 app.py，选择未占用的端口。MOCK 模式页面与入库记录均有标记。
-  
-运行 .venv/bin/python backup.py 备份文件名.tar.gz，可取得 SQLite 一致性快照、相应标注图片、配置与模型。恢复前在新目录解包，用 sqlite3 检查 PRAGMA integrity_check 并逐条核对图像。恢复运行目录时先停止服务，保留旧目录以便回退，再替换 data、config.yaml 和 models 后启动。磁盘容量用 df -h 监测。长时间运行检查需要记录温度、内存、磁盘、失败请求和重启次数。
+## 源码导航
+
+|路径|用途|
+|---|---|
+|app.py · canteen_access.py · labels.py|采集、站点权限与标注 API，见[请求示例与权限](docs/development.md)|
+|devices.py · poe_station.py · serial_camera.py · firmware/|普通相机、PoE、串口协议与备用固件|
+|train.py · training/ · models/ · onnx_detector.py · outline.py|[训练、导出与推理](docs/model-training.md)，默认使用 tray-banana.onnx|
+|static/ · xiaosui.py|监测台、公共页、标注页与问答接口|
+|tests/ · tools/ · .github/|模拟回归、离线启动、打包和[持续集成](docs/devops.md)|
+
+开发环境安装 `python -m pip install -r requirements-dev.txt`，运行 `python -m pytest -q`。前端检查需要 Node，伪串口测试需要 Linux。详见[完整检查](docs/testing.md)。
+
+## 四人协作和路线图
+
+|成员|负责交付|联合验收|
+|---|---|---|
+|1号 · 物联网|接线、标定、部署与回退|与4号核验换盘和异常恢复|
+|2号 · 视觉算法|样本、模型、识别复核|与3号核查漏检与遮挡|
+|3号 · 项目负责人兼数据分析|优先级、统计口径与供餐评估|对照原始盘逐条验收|
+|4号 · 软件开发|接口、界面、数据库和 DevOps|组织 PR、自动化测试及交付|
+
+五轮计划依次验证 **采集与图重关联 → 白盘识别与数据集 → 人工复核 → 供餐分析与问答 → 工位联调和回退**。每轮按[贡献指南](CONTRIBUTING.md)领取 Issue，执行[短分支评审](docs/git-workflow.md)。检查通过后生成候选包，按[发布与回退](docs/release.md)完成工位验收。
