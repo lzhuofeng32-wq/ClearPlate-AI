@@ -71,6 +71,7 @@ def attach_auth(app,path):
             row=db.execute("""SELECT m.id,m.name,m.site,m.role,s.name as canteen FROM members m JOIN tickets t ON m.id=t.member
                 JOIN sites s ON s.id=m.site WHERE t.token=? AND t.expires>? AND m.enabled=1""",(digest(token),time.time())).fetchone()
             return dict(row) if row else None
+    app.state.station_member = member
     @app.middleware('http')
     async def guard(req,call_next):
         p=req.scope['path']
@@ -78,7 +79,7 @@ def attach_auth(app,path):
         status=0
         if req.method not in ('HEAD','GET') and (req.headers.get('x-food-app')!='1' or req.headers.get('sec-fetch-site')=='cross-site'):
             status=403
-        elif p not in ('/','/api/session','/api/login','/api/setup','/api/logout','/api/demo','/api/owner-challenge','/api/owner-unlock','/api/owner-entry') and not user:
+        elif p not in ('/','/twin.css','/twin.js','/api/session','/api/login','/api/setup','/api/logout','/api/demo','/api/owner-challenge','/api/owner-unlock','/api/owner-entry','/api/xiaosui/asr','/api/xiaosui/tts') and not user:
             status=401
         elif user:
             if p in ('/api/camera.jpg','/api/weight','/api/weight/tare','/api/infer') or (p=='/api/records' and req.method=='POST'):
