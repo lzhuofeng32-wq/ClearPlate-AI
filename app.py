@@ -75,6 +75,8 @@ def stats():
 model = None
 weights = ROOT/cfg["model"]["path"]
 dbfile = data/"foodwaste.db"
+from twin import StationTwin
+twin = StationTwin(dbfile, scale, cfg['camera']['driver'])
 
 
 @asynccontextmanager
@@ -87,6 +89,7 @@ async def lifespan(app):
         db.commit()
     init(dbfile)
     init_labels(dbfile)
+    twin.start(triggered_infer)
     scale.thread.start()
     if weights.suffix=='.onnx' and weights.is_file() and not scale.mock:
         try:
@@ -98,13 +101,17 @@ async def lifespan(app):
     finally:
         scale.stop.set()
         scale.thread.join(3)
+        twin.stop()
         camera.close()
 
 
 app = FastAPI(title="食尽其用", lifespan=lifespan)
 from xiaosui import attach
 attach(app)
+from local_asr import attach_asr
+attach_asr(app)
 attach_auth(app,dbfile)
+twin.attach(app,ROOT)
 from labels import attach_labels,init_labels
 attach_labels(app,dbfile,lambda:ROOT,gate,lambda:visual_slot())
 
@@ -127,7 +134,7 @@ def health():
     u=principal.get()
     if site()!=1 or u['role']=='viewer':
         return dict(vision=stats(),camera="unassigned",weight=dict(stable=False,weight_g=None,message="本站未绑定采集设备"),model_note=cfg["model"].get("note",""),model_present=weights.is_file(),model_loaded=model is not None,mock=False,carbon=cfg["carbon"])
-    return dict(vision=stats(), camera=cfg["camera"]["driver"], weight=scale.state(),
+    return dict(vision=stats(), twin=twin.snapshot(), camera=cfg["camera"]["driver"], weight=scale.state(),
                 model_note=cfg["model"].get("note",""), model_present=weights.is_file(), model_loaded=model is not None,
                 mock=scale.mock or cfg["camera"]["driver"] == "mock", carbon=cfg["carbon"])
 
@@ -152,7 +159,8 @@ def weight():
 @app.post("/api/weight/tare")
 def tare():
     try:
-        return scale.tare()
+        with gate:
+            return scale.tare()
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -208,14 +216,64 @@ def identify(frame, source, conf=None, iou=None, contour=False):
                 result['outline']=dict(**metrics,url=result["image_path"]+"?outline=1")
             except Exception as exc:
                 print('Segmentation unavailable:',type(exc).__name__,flush=True)
-        pending[key] = (result, jpeg(marked), principal.get()["id"])
+        pending[key] = (result, jpeg(marked), None if source=="camera" and twin.poe else principal.get()["id"])
         if len(pending) > 100:
             pending.popitem(last=False)
         return result
 
 
+def may_read(key):
+    if key not in pending:
+        return False
+    result, _, owner = pending[key]
+    user = principal.get()
+    if owner is not None:
+        return owner == user["id"]
+    return bool(site()==1 and user["role"]!="viewer" and twin.cycle
+                and result.get("cycle_id")==twin.cycle and not twin.saved_id)
+
+
+def capture_plate(token=None, contour=False, retake=False):
+    with gate:
+        ident, _ = twin.begin(token, bool(token))
+        try:
+            if retake:
+                try:
+                    frame = scale.fetch()
+                except Exception as exc:
+                    raise HTTPException(503,'拍照失败，请检查相机网线和供电') from exc
+                with scale.lock:
+                    twin.verify(ident)
+                    scale.photo=frame.copy()
+            else:
+                frame = capture()
+            with scale.lock:
+                twin.verify(ident)
+            result = identify(frame, "camera",contour=contour)
+            try:
+                twin.complete(ident, result)
+            except Exception:
+                pending.pop(result['inference_id'],None)
+                raise
+            return result
+        except Exception as exc:
+            twin.failed(ident, exc.detail if isinstance(exc,HTTPException) and exc.status_code==409 else '采集失败，请检查相机和模型后重试')
+            raise
+
+
+def triggered_infer(token):
+    # Hardware is assigned to the first canteen. No synthetic user or database write.
+    ctx = principal.set({"site":1})
+    try:
+        capture_plate(token)
+    finally:
+        principal.reset(ctx)
+
+
 @app.post("/api/infer")
-def infer(contour:bool=False):
+def infer(contour:bool=False, retake:bool=False):
+    if twin.poe:
+        return capture_plate(contour=contour, retake=retake)
     return identify(capture(), "camera",contour=contour)
 
 
@@ -240,7 +298,7 @@ def infer_upload(image: UploadFile = File(...),conf: float|None=Query(None,ge=.1
 @app.get("/api/pending/{key}.jpg")
 def annotation(key: str,outline:bool=False):
     with gate:
-        if key not in pending or pending[key][2]!=principal.get()['id']:
+        if not may_read(key):
             raise HTTPException(404, "识别结果已失效")
         if outline and key not in outline_cache:
             raise HTTPException(404,"轮廓已过期，请重新识别")
@@ -257,27 +315,31 @@ class RecordInput(BaseModel):
 def save(item: RecordInput):
     with gate:
         key = item.inference_id
-        if key not in pending or pending[key][2]!=principal.get()['id']:
+        if not may_read(key):
             raise HTTPException(404, "识别结果已保存或失效")
         if pending[key][0].get("source") == "upload":
             raise HTTPException(409, "上传图片仅用于识别，现场称重记录请使用摄像头")
+        result, encoded, _ = pending[key]
         state = scale.state()
-        grams = state["weight_g"]
+        grams = result.get('locked_g') if twin.poe else state["weight_g"]
         if not state["stable"] or grams is None or not 0 <= grams <= 100000:
             raise HTTPException(409, "请等有效重量稳定后再保存")
         factor = cfg["carbon"]["factor_kg_co2e_per_kg"]
         carbon = round(grams/1000*factor, 6)
-        result, encoded, _ = pending[key]
+        stamp = datetime.now().astimezone().isoformat(timespec="milliseconds")
         path = images/f"{key}.jpg"
         with closing(sqlite3.connect(dbfile)) as db:
             try:
                 path.write_bytes(encoded)
                 cursor = db.execute("""INSERT INTO records(inference_id,ts,category,confidence,
                     weight_g,carbon_factor,co2e_kg,image_path,detections_json,note,mock,site)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (key,datetime.now().astimezone().isoformat(timespec="seconds"),
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (key,stamp,
                     result["category"],result["confidence"],grams,factor,carbon,f"/images/{path.name}",
-                    json.dumps(result["detections"],ensure_ascii=False),item.note,health()["mock"],site()))
-                db.commit()
+                    json.dumps(result["detections"],ensure_ascii=False),item.note,twin.mock,site()))
+                with scale.lock:
+                    twin.save_link(db, result, cursor.lastrowid, grams, stamp)
+                    db.commit()
+                    twin.mark_saved(result.get('cycle_id'), cursor.lastrowid)
             except Exception:
                 path.unlink(missing_ok=True)
                 raise

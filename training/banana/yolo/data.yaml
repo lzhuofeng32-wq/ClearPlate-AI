@@ -5,7 +5,7 @@ names:
 - meat
 - mixed
 - banana
-path: /home/linzhuofeng/foodwaste/training/banana/yolo
+path: training/banana/yolo
 test: images/test
 train: images/train
 val: images/val
