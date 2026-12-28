@@ -14,3 +14,9 @@ __pycache__/
 *.sqlite*
 /ui-backups/
 /training/banana/uv-arm
+
+config.local.yaml
+*.blend[0-9]*
+*.blend
+*.tar.gz
+/dist/
