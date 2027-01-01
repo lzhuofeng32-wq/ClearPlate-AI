@@ -11,7 +11,9 @@
     "prep": "images/pano-prep.jpg",
     "patio": "images/pano-patio.jpg",
     "tea": "images/pano-tea.jpg",
-    "stairs": "images/pano-stairs.jpg"
+    "stairs": "images/pano-stairs.jpg",
+    "upperPay": "images/pano-upperPay.jpg",
+    "upperReturn": "images/pano-upperReturn.jpg"
   },
   "locations": {
     "campus": [
@@ -30,9 +32,9 @@
       1.56
     ],
     "return": [
-      5.463,
-      -0.421,
-      1.51
+      6.324,
+      -0.34,
+      1.54
     ],
     "food": [
       -6.578,
@@ -73,6 +75,16 @@
       9.809,
       0.782,
       1.625
+    ],
+    "upperPay": [
+      -3.302,
+      2.61,
+      5.708
+    ],
+    "upperReturn": [
+      7.779,
+      2.562,
+      5.71
     ]
   },
   "photos": [
@@ -94,7 +106,9 @@
     "images/photos-15.jpg",
     "images/photos-16.jpg",
     "images/photos-17.jpg",
-    "images/photos-18.jpg"
+    "images/photos-18.jpg",
+    "images/photos-19.jpg",
+    "images/photos-20.jpg"
   ],
   "thumbs": {
     "1": "images/thumbs-1.jpg",
@@ -118,7 +132,9 @@
     "16": "images/thumbs-16.jpg",
     "17": "images/thumbs-17.jpg",
     "18": "images/thumbs-18.jpg",
-    "19": "images/thumbs-19.jpg"
+    "19": "images/thumbs-19.jpg",
+    "20": "images/thumbs-20.jpg",
+    "21": "images/thumbs-21.jpg"
   },
   "aims": {
     "campus": [
@@ -132,9 +148,9 @@
       86
     ],
     "return": [
-      24,
-      -7.5,
-      105
+      12,
+      -6.4,
+      92
     ],
     "pay": [
       22,
@@ -180,6 +196,16 @@
       161,
       10,
       108
+    ],
+    "upperPay": [
+      21,
+      -6,
+      93
+    ],
+    "upperReturn": [
+      -4.9,
+      -6,
+      89
     ]
   },
   "extra": {
@@ -194,16 +220,11 @@
     "prep": "images/extra-prep.jpg",
     "patio": "images/extra-patio.jpg",
     "tea": "images/extra-tea.jpg",
-    "stairs": "images/extra-stairs.jpg"
+    "stairs": "images/extra-stairs.jpg",
+    "upperPay": "images/extra-upperPay.jpg",
+    "upperReturn": "images/extra-upperReturn.jpg"
   },
   "keys": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
     7,
     8,
     9,
@@ -215,7 +236,6 @@
     15,
     16,
     17,
-    18,
     19,
     20,
     21,
@@ -493,6 +513,106 @@
     295,
     296,
     297,
-    298
-  ]
+    298,
+    0,
+    307,
+    1,
+    2,
+    3,
+    5,
+    6,
+    4,
+    301,
+    304,
+    303,
+    302,
+    18,
+    306,
+    305,
+    300
+  ],
+  "stations": {
+    "self": {
+      "level": 1,
+      "title": "一层自选厅",
+      "levelM": 0,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "intake": [
+        2.894,
+        1.846,
+        0.964
+      ],
+      "intakeScene": 4,
+      "returnScene": 6
+    },
+    "flavor": {
+      "level": 2,
+      "title": "二层风味厅",
+      "levelM": 4.16,
+      "offset": [
+        1.023,
+        2.956,
+        4.16
+      ],
+      "intake": [
+        -2.77,
+        4.323,
+        1.022
+      ],
+      "intakeScene": 12,
+      "returnScene": 13
+    }
+  },
+  "stationLayout": {
+    "scale": [
+      5.772,
+      2.396,
+      0.919
+    ],
+    "chute": [
+      6.484,
+      2.414,
+      0.887
+    ],
+    "belt": [
+      7.336,
+      2.383,
+      0.885
+    ],
+    "scaleScreen": [
+      5.772,
+      2.137,
+      1.531
+    ],
+    "reader": [
+      5.772,
+      2.848,
+      1.167
+    ],
+    "fixtureGroups": {
+      "low": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        307
+      ],
+      "high": [
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306
+      ]
+    }
+  }
 }
