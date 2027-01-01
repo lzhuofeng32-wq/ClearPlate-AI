@@ -2,7 +2,7 @@
    Plan coordinates are in metres. World Y is up, world Z points south. */
 ;(()=>{
 'use strict';
-window.createServiceRig=(T,building,live)=>{
+window.createServiceRig=(T,building,live,route)=>{
  const {world,layers}=building,vec=(...a)=>new T.Vector3(...a);
  const pi=Math.PI,half=pi/2,{cos,sin}=Math;
  const sat=t=>Math.max(0,Math.min(t,1)),ease=t=>(t=sat(t),t*t*(3-2*t)),range=(t,a,b)=>ease((t-a)/(b-a));
@@ -93,57 +93,73 @@ window.createServiceRig=(T,building,live)=>{
  card.visible=false;
  let lastWord='',prevTime=0;
  const entranceTarget=post.localToWorld(vec(0,.93,0)),center=service.localToWorld(vec(0,.98,0));
- const rigBase=group(activity);
- // The real transfer run sits in the existing return aperture, on top of
- // the original roller bed. Distances below are in metres along the belt.
- const device=group(activity,7.334,0,-2.06);
- const beltTex=tex(384,160,(c,w,h)=>{
-  c.fillStyle='#1b4440';c.fillRect(0,0,w,h);
-  c.fillStyle='#ffffff0a';for(let i=0;i<160;i+=3)c.fillRect(0,i,w,1);
-  c.fillStyle='#091d1bc9';c.fillRect(0,0,w,3);c.fillStyle='#b4d3bc';c.fillRect(0,5,w,1);
-  for(let x of [31,w-31]){
-   c.strokeStyle='#dfe8a6';c.lineWidth=4;c.lineJoin='round';
-   c.beginPath();c.moveTo(x-12,102);c.lineTo(x,87);c.lineTo(x+12,102);c.stroke()
+ // Both floors already contain the scale, cameras, chute and roller bed.
+ // This rig supplies the status displays, scan line and moving surface only.
+ const {point,epochs:a,stations,stationLayout:layout}=route;
+ const device=group(all);device.visible=false;
+ const returnRead=tex(792,90,(c,w,h,status='餐后识别',g='等候放盘')=>{
+  c.fillStyle='#0b453c';c.fillRect(0,0,w,h);rect(c,25,38,14,14,7,'#ceffa0');
+  txt(c,status,60,47,46,'#fff','left');txt(c,g,w-28,47,42,'#d2fa9f','right')
+ });
+ const readout=tex(1024,488,(c,w,h,status='请平放餐盘',id='—',mass='—',hint='双手离盘 · 读数稳定后拍照',color='#d0fc9b')=>{
+  c.fillStyle='#102e2c';c.fillRect(0,0,w,h);rect(c,38,36,18,18,9,color);
+  txt(c,'餐后识别',79,46,40,'#c9ebda','left');txt(c,id.slice(0,19),w-38,46,39,'#fff','right');
+  c.fillStyle='#31625b';c.fillRect(32,96,w-64,3);
+  txt(c,status,45,224,78,'#f8fff8','left');txt(c,mass,w-42,220,86,color,'right');
+  rect(c,42,346,w-84,107,24,'#194840');
+  txt(c,hint,512,401,47,'#def7f2')
+ });
+ const [sx,sy,sz]=layout.scaleScreen,[rx,ry,rz]=layout.reader;
+ printed(device,sx,sz,-sy,.668,.076,returnRead);
+ printed(device,rx,rz,-ry,.539,.259,readout,-.093);
+ const signals=ink(0x92ebbf);
+ for(const sign of [-1,1])block(device,sx+sign*.375,1.226,-2.593,.012,.464,.005,signals);
+ // Silver roller highlights and chevrons move only when the empty tray is released.
+ const beltTex=tex(512,192,(c,w,h)=>{
+  for(let j=0;j<4;j++){
+   const y=j*48,g=c.createLinearGradient(0,y,0,y+48);
+   for(const [at,color] of [[0,'#343c3f'],[.11,'#738487'],[.43,'#dbe0dd'],[.72,'#9aa6a7'],[1,'#354347']])g.addColorStop(at,color);
+   c.fillStyle=g;c.fillRect(0,y,w,48)
   }
-  for(let i=0;i<384;i+=15){c.fillStyle='#081715a0';c.fillRect(i,0,6,5)}
+  for(const x of [27,w-27]){
+   c.fillStyle='#116356';c.fillRect(x-11,0,22,h);c.strokeStyle='#d8ffbf';c.lineWidth=4;
+   for(const y of [45,141]){
+    c.beginPath();c.moveTo(x-8,y+7);c.lineTo(x,y-6);c.lineTo(x+8,y+7);c.stroke()
+   }
+  }
  });
- const beltLength=2.995;
- beltTex.asset.wrapT=T.RepeatWrapping;beltTex.asset.repeat.y=beltLength/.207;
- const conveyor=plane(device,0,.894,-1.542,.864,beltLength,new T.MeshStandardMaterial({map:beltTex.asset,roughness:.72}),-half);conveyor.receiveShadow=true;
- const drum=cyl(device,0,.866,-.044,.029,.875,steel);drum.rotation.z=half;
- const rings=[];
- for(const x of [-.413,-.30,.30,.413]){
-  const g=group(device,x,.866,-.044);rings.push(g);
-  cyl(g,0,0,0,.0295,.022,dark,24).rotation.z=half;
-  for(let i=0;i<4;i++){let k=i*half;const o=block(g,0,.029*sin(k),.029*cos(k),.022,.004,.004,lime);o.rotation.x=-k}
+ beltTex.asset.wrapT=T.RepeatWrapping;
+ const beltPlane=plane(device,layout.belt[0],.8846,0,.861,1,new T.MeshStandardMaterial({map:beltTex.asset,roughness:.4,metalness:.29}),-half);
+ beltPlane.receiveShadow=true;
+ function station(s){
+  const {upper,clear,t,online,id,grams}=s,c=route.frame(t,upper,clear);
+  const [dx,dy,dz]=(upper?stations.flavor:stations.self).offset;
+  device.visible=true;device.position.set(dx,dz,-dy);
+  const done=online&&c.scanned,busy=online&&c.scanning;
+  const state=!online?'待接入':done?'识别完成':busy?'正在识别':t>=a.placed?'双手离盘':'请平放餐盘';
+  const value=!online?'离线':done?(grams==null?'仅照片':grams+' g'):busy?'称重中':'待放盘';
+  const hint=!online?'等待现场设备连接':busy?'正在拍照 · 请勿触碰秤台':!done?'双手离盘 · 读数稳定后拍照':
+   t>=a.drive?'回收完成 · 谢谢配合':clear?'光盘 · 可直接还盘':t>=a.empty?'请归还空盘':t>=a.lift?'请在右侧倒净残食':'请取回餐盘再倒净残食';
+  const key=[state,id,value,hint].join('/');
+  if(key!==lastRet){
+   lastRet=key;
+   const color=!online?'#a9bdbd':done?'#ccff8b':busy?'#ffcf72':'#89f7d3';
+   signals.color.set(color);
+   returnRead.refresh(done?'识别完成':busy?'保持静止':'餐后识别',value);
+   readout.refresh(state,(busy||done)?id:'01',done?value:'',hint,color)
+  }
+  const len=upper?1.73:2.98;
+  beltTex.asset.repeat.y=len/.191;beltTex.asset.offset.y=-c.advance/.191;
+  beltPlane.scale.y=len;beltPlane.position.z=-(2.094+len/2);
+  const [x,y,z]=point('scale',upper);
+  laser.visible=busy;laser.position.set(x,z+.073,-y+.152-.304*range(t,a.handsFree,a.read));
+  return c
  }
- const scanCenter=.59;
- const gate=group(device,0,0,-scanCenter);
- const signals=ink(0x68f0bd);
- for(const side of [-1,1]){
-  const x=.46*side;
-  solid(gate,x,1.214,0,.051,.536,.068,.016,trim,.004);
-  block(gate,x,1.25,.036,.032,.38,.008,jade);
-  block(gate,x,1.235,.041,.011,.255,.004,signals);
-  block(gate,x,.976,0,.078,.079,.104,dark);
-  block(gate,x,.991,.053,.012,.018,.008,teal)
- }
- solid(gate,0,1.487,0,.971,.082,.122,.024,jade,.009);
- solid(gate,0,1.436,0,.19,.066,.141,.013,dark);
- cyl(gate,0,1.395,0,.04,.037,dark);
- cyl(gate,0,1.373,0,.026,.014,trim);
- cyl(gate,0,1.365,0,.019,.012,ink(0x102222));
- for(let x of [-.27,.27])block(gate,x,1.44,0,.253,.009,.035,ink(0xfaffef));
- const returnRead=tex(864,90,(c,w,h,status='餐后识别',g='等候放盘')=>{
-  c.fillStyle='#0c423b';c.fillRect(0,0,w,h);txt(c,'02   /   '+status,36,47,39,'#ffffff','left');txt(c,g,826,47,38,'#d2fa9f','right')
- });
- printed(gate,0,1.488,.072,.80,.074,returnRead);
- const scaleLine=ink(0x78efbb);for(let side of [-1,1])block(gate,side*.424,.896,0,.012,.004,.395,scaleLine);
- const laser=group(activity);
+
+ const laser=group(all);
  const glow=ink(0x5bffe7);glow.transparent=true;glow.opacity=.16;glow.depthWrite=false;
  plane(laser,0,.004,0,.442,.074,glow,-half);
  block(laser,0,.007,0,.432,.003,.004,ink(0x92fff6));
- const boxTarget=vec(7.332,.96,-2.57);
  const emit=add(laser,new T.PointLight(0x63ffd4,.022,.35,1.5),0,.036,0);
  let lastRet='',shown=false;
  // A soft ceiling is only needed in the first-person views.
@@ -174,11 +190,14 @@ window.createServiceRig=(T,building,live)=>{
  const overlay=live.panels[0].clone();
  overlay.material=new T.MeshBasicMaterial({map:scaleLCD.asset,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1});
  overlay.translateZ(.003);
+ const lowerPanel=overlay.position.clone();
  live.panels[0].parent.add(overlay);overlay.visible=false;
  let lastLCD='';
  function scaleScreen(s){
   overlay.visible=shown&&s.stage==='intake';
   if(!overlay.visible)return;
+  overlay.position.copy(lowerPanel);
+  if(s.upper)overlay.position.add(vec(-5.664,2.477,stations.flavor.levelM+.058));
   const phase=!s.online?'终端待接入':s.progress>=.75?'建档完成':s.progress>.31?'正在识别':'等待放盘';
   const stamp=[phase,s.id,s.served].join('/');
   if(stamp!==lastLCD){lastLCD=stamp;scaleLCD.refresh(phase,s.id,s.served)}
@@ -202,52 +221,51 @@ window.createServiceRig=(T,building,live)=>{
    const a=range(f,0,.38)*(1-range(f,.66,1));
    card.position.set(.29*(1-a),.58+.27*a,.64-.45*a);card.rotation.z=-.6+.56*a
   }
-  const r=s.stage==='return'?(s.progress>=.67?'完成':s.progress>=.43?'称量':s.progress>0?'传送':'等待'):'等待';
-  const value=s.online===false?'待接入':r==='完成'?(s.grams!=null?s.grams+' g':'已拍照'):r==='称量'?'请稍候':r==='传送'?'餐盘进入':'等候放盘';
-  if(lastRet!==r+value){
-   lastRet=r+value;
-   signals.color.setHex(s.online===false?0xa2ada9:r==='完成'?0xbaf265:r==='称量'?0xffc662:0x56f1d4);
-   returnRead.refresh(r==='完成'?'识别完成':r==='称量'?'停带称重':'餐后识别',value)
-  }
  }
+ let activeSensor=[],activeStage='';
+ const upperTray=building.objs[303]||[];
  function move(s,ts){
    shown=true;activity.visible=true;
-   const {stage,t,progress:f}=s;
-   const p=live.update(t,false);
+   const {stage,t,progress:f,upper}=s;
+   const h=upper?stations.flavor.levelM:0;
+   layers.high.visible=upper;
+   const p=live.update(t,false,s);
    live.cursor.visible=false;
    const arr=stage==='welcome',meal=stage==='dine',post=stage==='return';
    live.hero.root.visible=!arr&&stage!=='kitchen'&&s.actor!==false;
-   live.tray.visible=!arr&&stage!=='kitchen'&&s.plate!==false;
+   live.tray.visible=!arr&&stage!=='kitchen'&&s.plate!==false&&t<a.sent;
    for(const ob of [...live.food,live.empty,live.china,...live.panels])ob.visible=false;
    live.light.visible=false;live.blink.intensity=0;live.phone.visible=false;
-   for(const ob of live.belt.flat())ob.visible=false;
+   for(const ob of [...live.belt.flat(),...upperTray])ob.visible=false;
    modelTray.show(s);scaleScreen(s);
-   ceiling.visible=arr||stage==='kitchen'||!s.moving;
+   ceiling.visible=arr||stage==='kitchen'||!s.moving;ceiling.position.y=h;
    updateDisplay(s,ts);
-   const v=live.tray.position;
-   const pos=vec(v.x,v.z,-v.y);
+   const v=live.tray.position,pos=vec(v.x,v.z,-v.y);
    let target=pos.clone().add(vec(0,.058,0));
-   laser.visible=false;
+   laser.visible=false;device.visible=false;
+   activeStage=stage;activeSensor=[];
    if(post){
-    const along=.31+.30*range(f,.225,.43)+1.49*range(f,.70,1);
-    if(f>=.225||s.actor===false){
-     pos.set(7.334,.896,-(2.06+along));v.set(pos.x,-pos.z,pos.y);live.tray.rotation.z=0
-    }else if(t>56.2)v.z+=.012*range(t,56.2,56.94);
-    for(const g of rings)g.rotation.x=-(along-.31)/.029;
-    beltTex.asset.offset.y=-(along-.31)/.207;
-    laser.visible=f>=.448&&f<.59;laser.position.set(7.334,.997,-2.516-.315*range(f,.448,.59));
-    target=f<.7?pos.clone().add(vec(0,.06,0)):boxTarget
+    const c=station(s);
+    const index=s.returnStep===4?2:s.returnStep===3?2:s.returnStep===2?1:0;
+    activeSensor=building.objs[(upper?300:1)+index]||[];
+    if(c.scanned&&s.returnStep===2){
+     const [x,y,z]=point('chute',upper);target.set(x,z+.24,-y)
+    }else if(s.returnStep>=3){
+     const [x,y,z]=point('belt',upper);target.set(x,z+.05,-y)
+    }
    }else if(stage==='intake'){
-    laser.visible=f>.31&&f<.74;laser.position.set(2.894,1.058,-1.66-.33*range(f,.31,.74))
+    activeSensor=building.objs[upper?305:222]||[];
+    const [x,y,z]=point('intake',upper);
+    laser.visible=f>.31&&f<.74;laser.position.set(x,z+.093,-y+.165-.33*range(f,.31,.74))
    }
-   const pose=cameraPose(s,pos,p);
+   const pose=cameraPose(s,p);
    if(arr)target=(s.near&&!s.welcomed?entranceTarget:center).clone().add(vec(0,s.near&&!s.welcomed?.23:.53,0));
-   if(meal)target=vec(4.23,1.02,4.85);
+   if(meal)target=upper?vec(2.464,h+1.02,-2.04):vec(4.23,1.02,4.85);
    if(stage==='kitchen')target=vec(-1,1,-5);
    return {...pose,target}
  }
- function cameraPose(s,pos,p){
-  const {stage,progress:f}=s;
+ function cameraPose(s,p){
+  const {stage,progress:f,upper,t}=s;
   function at(x,y,z,dx,dy,dz){const look=vec(x,y,z);return {at:look,camera:look.clone().add(vec(dx,dy,dz))}}
   function blend(a,b,t){a.at.lerp(b.at,t);a.camera.lerp(b.camera,t);return a}
   if(stage==='welcome'){
@@ -256,33 +274,59 @@ window.createServiceRig=(T,building,live)=>{
   }
   if(stage==='intake'){
    const zoom=range(f,0,.33);
-   return blend(at(2.965,1.14,-1.53,1.39,.89,1.61),at(2.94,1.064,-1.795,.694,.781,.55),zoom)
+   const [x,y,z]=point('intake',upper);
+   return blend(at(x+.071,z+.176,-y+.316,1.39,.89,1.61),at(x+.046,z+.10,-y+.051,.694,.781,.55),zoom)
   }
-  if(stage==='dine')return at(4.209,1.006,4.795,-1.34,.67,1.17);
+  if(stage==='dine')return upper?at(2.464,5.166,-2.115,-1.34,.67,1.17):at(4.209,1.006,4.795,-1.34,.67,1.17);
   if(stage==='return'){
-   const n=range(f,.012,.29);
-   const arrival=blend(at(7.326,1.076,-2.396,-1.62,.929,1.645),at(7.334,1.083,-2.661,-.476,.9,1.254),n);
-   return blend(arrival,at(7.334,1.056,-3.36,-.36,.655,1.862),range(f,.705,.99))
+   const [dx,dy,dz]=(upper?stations.flavor:stations.self).offset;
+   const wide=at(6.346,1.22,-2.371,1.39,1.08,3.114);
+   const scan=at(5.797,1.139,-2.401,1.069,.664,1.192);
+   const pour=range(t,61.55,62.24)*(1-range(t,62.94,63.62));
+   const chute=at(6.479,1.066-.037*pour,-2.366,1.142-.286*pour,.921-.323*pour,.368-.624*pour);
+   const finish=at(7.312,1.019,-2.613,upper?.411:.99,upper?1.268:1.028,1.293);
+   let pose=blend(wide,scan,range(t,a.arrive,a.handsFree));
+   if(!s.clear)pose=blend(pose,chute,range(t,59.29,61.44));
+   pose=blend(pose,finish,range(t,s.clear?59.36:63.75,s.clear?63.45:65.55));
+   pose=blend(pose,at(6.618,1.152,-2.577,1.181,1.153,2.454),range(t,67.6,a.sent));
+   if(upper)pose.camera.x=Math.min(pose.camera.x,7.76);
+   const shift=vec(dx,dz,-dy);pose.at.add(shift);pose.camera.add(shift);return pose
   }
   if(stage==='kitchen')return at(-1.9,1.28,-5.02,4.44,.65,.18);
-  return at(p.x,1.1,-p.y,2.5,2.66,1.89)
+  return at(p.x,1.1+p.z,-p.y,2.5,2.66,1.89)
  }
  function exit(){
-  shown=false;activity.visible=false;overlay.visible=false;modelTray.hide();card.visible=false;
-  live.light.visible=false;live.blink.intensity=0
+  if(shown)layers.high.visible=false;
+  shown=false;activity.visible=device.visible=laser.visible=overlay.visible=false;
+  for(const ob of upperTray)ob.visible=true;
+  modelTray.hide();card.visible=false;live.light.visible=false;live.blink.intensity=0
  }
  function idle(ts){
   if(shown)exit();
   if(ts-prevTime<45)return;prevTime=ts;
   updateDisplay({wave:-9999,stage:'idle'},ts)
  }
+ function follow(t){
+  // The automatic walk and the first-level 3D view share the same tray and
+  // recovery motion, whether the interactive panel is open or not.
+  if(shown)return;
+  const s={t,upper:false,id:'HL-02-0311',clear:false,online:true,simulated:true,grams:window.MealPair.total('after')};
+  if(t>=a.arrive&&t<a.sent){station(s)}else device.visible=laser.visible=false;
+  if(t>=7.91&&t<a.sent){
+   for(const ob of [...live.food,live.empty,live.china])ob.visible=false;
+   modelTray.show(s)
+  }else modelTray.hide()
+ }
  function hit(ray){
-  const list=[service,device,modelTray.group];
-  return list.some(g=>g.visible&&ray.intersectObjects(g.children,true).length>0)
+  const items=[...activeSensor];
+  if(activeStage==='welcome')items.push(service);
+  else if(live.tray.visible&&modelTray.group.visible)items.push(modelTray.group);
+  return items.length>0&&ray.intersectObjects(items,true).length>0
  }
  exit();
- return {move,exit,idle,hit}
-  function makeTray(){
+ return {move,exit,idle,follow,hit}
+
+ function makeTray(){
    const g=group(live.tray);g.name='四格识别盘';
    // Four drawn stainless wells, their rims and top sheet move as one prop.
    const wall=mat(0xc5c8be,.29,.71),wells=[[-.101,-.067],[.101,-.067],[-.101,.067],[.101,.067]];
@@ -378,19 +422,46 @@ window.createServiceRig=(T,building,live)=>{
    for(let i=0;i<4;i++){portion(i,true);portion(i,false)}
    const idMark=new T.MeshBasicMaterial({color:0x1e382b});
    block(g,.134,-.134,.04,.011,.008,.0007,idMark);
-   return {group:g,hide(){g.visible=false},show(s){
+   // Small clumps fall under gravity in world coordinates, independent of
+   // tray rotation. All paths terminate inside the hopper below the rim.
+   const spill=group(live.tray.parent);spill.visible=false;
+   const bits=[];
+   for(let j=0;j<40;j++){
+    const index=j%4,x=wells[index][0]+sample(-.029,.029);
+    const col=choose([[0xfff8e9,0xf1ebcb],[0xe7a032,0xffda64],[0x6aa126,0x418635],[0x8d441e,0xbc5621]][index]);
+    const o=mesh(spill,index===0?smooth:lo,col);
+    const r=sample(.007,.016);o.scale.set(r,r*sample(.71,1.61),r*.76);
+    bits.push({o,x,y:sample(-.055,.04),spin:sample(-9,9),start:62.13+[.25,.19,0,.05][index]+sample(0,.24)})
+   }
+   function pour({t,clear,upper,simulated}){
+    spill.visible=simulated&&!clear&&t>62.12&&t<63.03;
+    if(!spill.visible)return;
+    spill.position.set(...point('chute',upper));
+    for(const {o,x,y,spin,start} of bits){
+     const dt=t-start;
+     const h=.171-.22*dt-4.905*dt*dt;
+     o.visible=dt>=0&&h>-.28;
+     if(!o.visible)continue;
+     o.position.set(x*(1-.92*dt),y+.08*dt,h);
+     o.rotation.set(spin*dt,spin*.2,spin*dt*2.1)
+    }
+   }
+   return {group:g,hide(){g.visible=spill.visible=false},show(s){
+    pour(s);
     if(current!==s.id){current=s.id;tag.refresh(current)}
     g.visible=true;
     for(const {part,fill,index} of clumps){
      const start=[39.86,43.81,40.18,42.65][index],transition=range(s.t,start,start+.86);
-     const k=s.simulated===false?0:fill?1-transition:s.clear?0:transition;
+     const slide=62.13+[.25,.19,0,.05][index];
+     const dropped=range(s.t,slide-.16,slide+.235);
+     const k=s.simulated===false?0:fill?1-transition:s.clear?0:transition*(1-dropped);
+     part.position.y=wells[index][1]+(.143-wells[index][1])*dropped;
+     part.position.z=.0065+.037*dropped;
      const serve=s.t>18.2?1:range(s.t,[14,15.4,16.5,17.4][index],[14.58,16,17.1,18.21][index]);
      part.visible=k*serve>.002;part.scale.z=Math.max(.006,k*serve);
      part.scale.x=part.scale.y=.7+.3*k
     }
    }}
  }
-
 };
 })();
-

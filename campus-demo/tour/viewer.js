@@ -7,25 +7,30 @@ const body=document.body,root=$('#tour'),stage=$('#stage'),rail=$('#rail'),pins=
 const slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sceneData=JSON.parse(byId('sceneData').textContent);byId('sceneData').remove();
 const locations=sceneData.locations;
+const recovery=window.trayRoute=window.createTrayRoute(sceneData);
+const {epochs:timeline}=recovery;
+const duration=78;
 const tours=[
  ['校园鸟瞰','校园外景','campus',-22.2,-20,44,1],
  ['食堂入口','校园外景','entry',20.5,3,53,2],
  ['一层大厅','一层 · 自选餐厅','lobby',32,-3,65,8],
  ['自选菜区','一层 · 自选餐厅','food',49,-13,62,6],
- ['餐盘识别台','一层 · 智能结算','pay',22,-13,57,7],
+ ['餐前识别台','一层 · 识别与结算','pay',22,-13,57,7],
  ['窗边用餐区','一层 · 自选餐厅','hall',-117,-6,63,9],
- ['餐盘回收区','一层 · 回收与洗消','return',24,-5.7,63,4],
+ ['餐后识别与回收','一层 · 自选餐厅','return',12,-6.4,66,4],
  ['备菜区','一层 · 后厨','prep',-77,-7,63,'prep'],
  ['楼梯厅','一层 · 交通空间','stairs',161,10,73,'stairs'],
  ['风味餐厅','二层 · 用餐区','upper',-126,-4,66,10],
  ['风味档口','二层 · 餐饮服务','tea',56,-5,67,'tea'],
- ['花园露台','二层 · 户外餐位','patio',-83,-6,66,11]
+ ['花园露台','二层 · 户外餐位','patio',-83,-6,66,11],
+ ['风味厅餐前识别','二层 · 风味档口','upperPay',21,-6,64,20],
+ ['风味厅餐后回收','二层 · 识别与回收','upperReturn',-4.9,-6,64,21]
 ];
 const floors=[
  ['校园全貌','校园建筑','building'],['食堂建筑','整栋 · 两层共 128 席','cube'],['一层餐厅','自选餐厅 · 56 席','ground'],['二层餐厅','风味餐厅 · 室内 64 席 · 露台 8 席','upper'],['分层剖视','两层空间','slabs']
 ];
 const photos=[
- ['智慧食堂鸟瞰','校园外景',0],['食堂入口','校园外景',1],['校园全貌','校园外景',0],['餐盘回收区','一层 · 餐后回收',6],['厨余投口','一层 · 餐后回收',6],['自选热菜','一层 · 自选餐厅',3],['餐盘识别台','一层 · 智能结算',4],['自选餐厅','一层 · 用餐区',2],['窗边用餐区','一层 · 用餐区',5],['风味餐厅','二层 · 用餐区',9],['花园露台','二层 · 户外餐位',11],['步道与楼梯厅','校园外景',8]
+ ['智慧食堂鸟瞰','校园外景',0],['食堂入口','校园外景',1],['校园全貌','校园外景',0],['餐后识别与回收','一层 · 自选餐厅',6],['残食投放口','一层 · 识别后倾倒',6],['自选热菜','一层 · 自选餐厅',3],['餐前识别台','一层 · 识别与结算',4],['自选餐厅','一层 · 用餐区',2],['窗边用餐区','一层 · 用餐区',5],['风味餐厅','二层 · 用餐区',9],['花园露台','二层 · 户外餐位',11],['步道与楼梯厅','校园外景',8]
 ];
 const sets={flow:[['就餐动线','一层餐厅']],pano:tours,model:floors,photo:photos},last={flow:0,pano:0,model:0,photo:0};
 let mode='pano',index=0,marks=true,spin=false,roof=false,flat=false,gap=8,seq=0,failed=false,hideTimer,modelError=false;
@@ -40,9 +45,10 @@ function message(s,time=1800){
 }
 const ptr=new Map();
 const steps=[
- ['入口取盘',0,6.75,-7.061,0],['自选菜品',9.5,13.9,-4.39,0],['识别结算',19.65,25.43,1.087,0],['入座用餐',30.2,36.6,4.584,-3.524],['分类回收',48.43,55.35,6.595,.31]
+ ['入口取盘',0,6.75,-7.061,0],['自选菜品',9.5,13.9,-4.39,0],['识别结算',19.65,25.43,1.087,0],['入座用餐',30.2,36.6,4.584,-3.524],['识别回收',48.43,55.35,5.772,1.44]
 ];
 photos.push(...[['一层人物鸟瞰','一层 · 就餐动线',2],['一层就餐动线图','一层 · 就餐动线',2]],...steps.map(([n],i)=>[n,'一层 · 环节 0'+(i+1),2]));
+photos.push(['风味厅餐前识别','二层 · 风味档口',12],['风味厅餐后回收','二层 · 识别与回收',13]);
 let live=null,liveTask=null,liveCam,clockLive=0,playing=!slow,rateLive=1,guide=slow?'plan':'follow',transition=null,currentStep=-1;
 let timeStamp=0,frameNum=0,lastUpdate=-1,studentP,miniPins=[];
 const clockText=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -58,8 +64,13 @@ function updateSteps(){
   miniPins.forEach(b=>b.setAttribute('aria-current',b.step===i?'true':'false'));
   $('#liveLabel').textContent='0'+(i+1)+'  '+steps[i][0]
  }
- $('#liveTime').textContent=clockText(clockLive)+' / 01:09';
- const progress=$('#progressLive');progress.value=clockLive;progress.style.setProperty('--played',clockLive/69*100+'%')
+ if(i===4){
+  const state=clockLive<timeline.arrive?'前往识别台':recovery.frame(clockLive).label;
+  const title='05  '+state;
+  if($('#liveLabel').textContent!==title)$('#liveLabel').textContent=title
+ }
+ $('#liveTime').textContent=clockText(clockLive)+' / '+clockText(duration);
+ const progress=$('#progressLive');progress.value=clockLive;progress.style.setProperty('--played',clockLive/duration*100+'%')
 }
 function flowWire(){
  steps.forEach(([name,t,goTime,x,y],i)=>{
@@ -110,7 +121,7 @@ function updateCamera(){
   [W(10.64,13.62,18.49,20.8),[-.137,1.032,-.388],[2.72,2.32,1.81]],
   [W(21.42,25.12,29.24,32.5),[.025,1.125,-.389],[2.05,1.64,2.41]],
   [W(32.61,36,47.19,50.39),[.118,1.052,.52],[-2.28,1.393,1.91]],
-  [W(52.08,55.85,59.15,61.6),[-.353,1.028,-.676],[-2.67,2.32,2.56]]
+  [W(52.08,55.4,68.56,70.57),[.065,1.14,-.607],[1.71,1.19,2.25]]
  ];
  for(const [f,[x,h,z],o] of shots){
   focus.x+=x*f;focus.z+=z*f;focus.y+=(h-1.025)*f;
@@ -119,8 +130,19 @@ function updateCamera(){
  const seated=W(36.62,38.73,44.82,46.99);
  focus.lerp(V(studentP.x-.026,1.017,-studentP.y+.363),seated);
  offset.lerp(V(-1.38,.678,1.19),seated);
+ const close=W(55.47,56.57,67.97,68.99);
+ if(close){
+  const belt=L(64,65.38),tip=W(59.5,60.79,63.78,65.18);
+  focus.lerp(V(studentP.x,1.126,-studentP.y-.689-.29*L(66.25,68)),close);
+  offset.lerp(V(1.28-.37*belt,.8+.12*belt,1.45+.24*belt),close);
+  if(tip){
+   const pour=W(61.43,62.24,62.97,63.78);
+   offset.lerp(V(1.12-.27*pour,.97-.38*pour,.52-.75*pour),tip);
+   focus.y-=.088*tip
+  }
+ }
  offset.multiplyScalar(observerScale*Math.max(1,.738/safeH));
- const f=guide==='plan'?0:W(1.6,5.34,63.8,68.05);
+ const f=guide==='plan'?0:W(1.6,5.34,71.6,76.8);
  const aim=overview.lerp(focus,f),pos=far.lerp(offset,f).add(aim);
  if(transition){
   const weight=s((performance.now()-transition.start)/640);
@@ -145,7 +167,7 @@ function livePins(){
 function liveFrame(render=true){
  if(lesson?.active)return;
  if(!live||!ready||mode!=='flow')return;
- studentP=live.update(clockLive,marks);updateSteps();updateCamera();if(render)draw()
+ studentP=live.update(clockLive,marks);hardware?.follow(clockLive);updateSteps();updateCamera();if(render)draw()
 }
 function liveLoop(stamp){
  frameNum=0;
@@ -156,15 +178,15 @@ function liveLoop(stamp){
   }
   frameNum=requestAnimationFrame(liveLoop);return
  }
- if(!hardware&&lesson)hardware=lesson.rig(T,building,live);
+ if(!hardware&&lesson)hardware=lesson.rig(T,building,live,recovery);
  if(hardware)hardware.idle(stamp);
  const delta=timeStamp?Math.min(.125,(stamp-timeStamp)/1000):0;timeStamp=stamp;
  if(!document.hidden&&!body.classList.contains('opening')&&((mode==='model'||playing)||transition)){
   if(mode==='flow'){
-   if(playing)clockLive=(clockLive+delta*rateLive)%69;
+   if(playing)clockLive=(clockLive+delta*rateLive)%duration;
    liveFrame()
   }else{
-   lastUpdate=(Math.max(0,lastUpdate)+delta)%69;live.update(lastUpdate,false);draw()
+   lastUpdate=(Math.max(0,lastUpdate)+delta)%duration;live.update(lastUpdate,false);hardware?.follow(lastUpdate);draw()
   }
  }
  frameNum=requestAnimationFrame(liveLoop)
@@ -258,26 +280,40 @@ function fold(){
  resize(false)
 }
 const spots=[
- [0,1.9,-15.5,9.7],[1,-6.1,-7.39,1.4],[2,-4.5,-2.8,1.1],[3,-4.38,1.73,1.24],[4,1.6,1.69,1.34],
- [5,-1.95,-4.4,1.08],[6,6.75,2.61,1.27],[7,-2.3,5.32,1.83],[8,11.57,-3.26,2.7],[9,-2.1,-1.55,5.42],[10,.64,5.19,5.82],[11,4.59,-8.86,5.2]
+ [0,1.9,-15.5,9.7],[1,-6.1,-7.39,1.4],[2,-4.5,-2.8,1.1],[3,-4.38,1.73,1.24],[4,1.096,1.79,1.37],
+ [5,-1.95,-4.4,1.08],[6,5.772,2.39,1.54],[7,-2.3,5.32,1.83],[8,11.57,-3.26,2.7],[9,-2.1,-1.55,5.42],[10,.64,5.19,5.82],[11,4.59,-8.86,5.2],
+ [12,-2.77,4.12,5.79],[13,6.795,5.33,5.71]
 ];
 const links=[
- [1,11,8],[2,11,8],[3,4,6,5,8,1],[4,7,5,2],[6,3,7,5,8],[6,2,4,1,8],[8,4,5,7],[3,4,6],[9,6,2],[10,11,8],[9,11,8],[9,10,1]
-],modelLinks=[[1,11,8],[2,9,8],[2,6,7,3,4,5,8],[9,10,11,8],[2,9,8]];
+ [1,11,8],[2,11,8],[3,4,6,5,8,1],[4,7,5,2],[6,3,7,5,8],[6,2,4,1,8],[8,4,5,7],[3,4,6],[9,6,2],[12,13,10,11,8],[12,13,9,11,8],[9,10,1,13],[13,9,10,8],[12,9,10,8]
+],modelLinks=[[1,11,8],[2,9,8],[4,6,2,7,3,5,8],[12,13,9,10,11,8],[12,13,4,6,2,9,8]];
 function makePins(){
  pins.replaceChildren();targets=[];
  if(!T||mode==='photo'||mode==='flow')return;
  const isPano=mode==='pano';
  const eye=isPano?locations[tours[index][2]]:null;
- if(isPano&&[3,4,6,9].includes(index)){
+ if(isPano&&[3,4,6,9,12,13].includes(index)){
    const [label,which,x,y,z]={
-    3:['菜品特写',5,-5.22,1.884,1.01],4:['结算特写',6,1.286,1.905,1.015],
-    6:['回收台特写',4,7.14,2.37,.88],9:['临窗餐位',9,-2.94,-4.9,5.18]}[index];
+    3:['菜品特写',5,-5.22,1.884,1.01],4:['餐前识别特写',6,2.89,1.91,1.16],
+    6:['投放口特写',4,6.484,2.37,.68],9:['临窗餐位',9,-2.94,-4.9,5.18],
+    12:['风味识别台特写',19,-2.18,4.35,5.23],13:['回收台特写',20,7.5,5.34,4.8]}[index];
    const el=document.createElement('button');
    el.innerHTML='<span>'+label+'</span>'+icon('pic')+'<i></i>';el.className='glass still';el.onclick=()=>go('photo',which);
    el.setAttribute('aria-label','查看'+label);pins.append(el);
    const point=new T.Vector3(x,z,-y).sub(new T.Vector3(eye[0],eye[2],-eye[1])).normalize().multiplyScalar(5);
    targets.push({el,point})
+ }
+ // A panorama and a floor marker open the same station on the same floor.
+ const zone={4:'intake',6:'return',12:'intake2',13:'return2'}[index];
+ if(isPano&&lesson&&zone){
+  const [,x,y,z]=spots[index];
+  const height=({4:1.42,6:1.476,12:5.48,13:5.981})[index];
+  const point=new T.Vector3(x,height,-y).sub(new T.Vector3(eye[0],eye[2],-eye[1])).normalize().multiplyScalar(5);
+  const el=document.createElement('button');
+  const title=zone.startsWith('intake')?'体验餐前识别':'体验餐后识别';
+  el.className='glass actionSpot';el.setAttribute('aria-label',title);
+  el.innerHTML='<span>'+title+'</span>'+icon('bolt')+'<i></i>';
+  el.onclick=()=>openLesson(zone);pins.append(el);targets.push({el,point})
  }
  for(const j of (isPano?links:modelLinks)[index]){
   let [,x,y,z]=spots[j],title=tours[j][0];
@@ -296,13 +332,16 @@ function makePins(){
   if(isPano&&index===11&&j===1){x=-4.8;y=-14;z=.2}
   if(!isPano&&index===1&&j===9){x=-.57;y=-7.7;z=5.55}
 
-  if(!isPano&&index===4&&j===9){z+=gap;y+=gap*.36}
+  if(!isPano&&index===4&&[9,12,13].includes(j)){z+=gap;y+=gap*.36}
   const point=new T.Vector3(x,z,-y);
   if(eye)point.sub(new T.Vector3(eye[0],eye[2],-eye[1])).normalize().multiplyScalar(5);
   const el=document.createElement('button');
   el.innerHTML='<span>'+title+'</span>'+icon('bolt')+'<i></i>';el.className='glass';el.onclick=()=>go('pano',j);el.setAttribute('aria-label',title==='进入一层'||title==='上二层'?title:'前往'+title);
-  const sensorPick={2:['gate','welcome','迎宾终端'],6:['recycle','return','餐盘回收机'],7:['kitchen','kitchen','后厨终端']}[j];
-  if(sensorPick&&!isPano&&[1,2,4].includes(index)){
+  const sensorPick={
+    2:['gate','welcome','迎宾终端'],4:['intake','intake','餐前识别'],6:['recycle','return','餐后识别'],
+    7:['kitchen','kitchen','后厨终端'],12:['intake','intake2','风味厅餐前识别'],13:['recycle','return2','风味厅餐后回收']
+  }[j];
+  if(sensorPick&&!isPano&&[1,2,3,4].includes(index)){
     const [node,area,name]=sensorPick;
     el.dataset.node=node;el.querySelector('span').textContent=name;
     el.setAttribute('aria-label','查看'+name);el.onclick=()=>window.focusZone(area)
@@ -335,12 +374,16 @@ function project(){
   const a=(el.querySelector('span').textContent.length*(W<=680?12:14)+(W<=680?36:52))/2;
   const b=innerWidth<740?52:66;
   const outside=v.z>1||v.z< -1||x<17||x>bounds.right||y<bounds.top+17||y>bounds.bot-9;
-  const close=used.some(p=>Math.abs(p.x-x)<p.a+a&&Math.abs(p.y-y)<b+5);
-  const compact=close||x<a+4||x>bounds.right-a||y<bounds.top+b;
+  const pair=mode==='model'&&[4,6,12,13].includes(targetId);
+  const dock=pair?([4,12].includes(targetId)?-1:1):0;
+  const center=x+dock*a*.62;
+  el.style.setProperty('--station-shift',dock*31+'%');
+  const close=used.some(p=>Math.abs(p.x-center)<p.a+a&&Math.abs(p.y-y)<b+5);
+  const compact=close||center<a+4||center>bounds.right-a||y<bounds.top+b;
   const hasSpace=used.every(p=>Math.abs(p.x-x)>p.h+15||Math.abs(y-p.y)>(y>p.y?28:p.b+10));
   el.hidden=outside||(compact&&!hasSpace);
   el.classList.toggle('compact',compact);
-  if(!el.hidden){el.style.left=x+'px';el.style.top=y+'px';used.push({x,y,a:compact?19:a,h:compact?14:a,b:compact?12:b})}
+  if(!el.hidden){el.style.left=x+'px';el.style.top=y+'px';used.push({x:compact?x:center,y,a:compact?19:a,h:compact?14:a,b:compact?12:b})}
  }
 }
 function orient(){
@@ -996,10 +1039,13 @@ async function animateCanteen(building){
  }
  const served=meal(-4.82,1.251,.83,0),green=meal(0,0,0,0);
  cast[2].root.add(green);green.position.set(0,.421,1.041);
- const chair=new T.Matrix4(),rotY=(a)=>q().setFromAxisAngle(vec(0,1,0),a),movingChair=[];
+ const chair=new T.Matrix4(),rotY=(a)=>q().setFromAxisAngle(vec(0,1,0),a),movingChair=[],upperChair=[];
  for(const key of [82,83,84])for(const ob of objs[key]||[]){
   for(let k=0;k<ob.count;k++){
    ob.getMatrixAt(k,chair);const p=vec().setFromMatrixPosition(chair);
+   if(abs(p.y-recovery.stations.flavor.levelM)<.02&&Math.hypot(p.x-2.464,p.z+2.49)<.03){
+    upperChair.push([ob,k]);continue
+   }
    for(const a of [...cast.slice(8).map(a=>a.o),{x:4.235,y:-4.448,yaw:180,hero:true}]){
     if(Math.hypot(p.x-a.x,p.z+a.y)<.20){
      ob.setMatrixAt(k,chair.compose(vec(a.x,0,-a.y),rotY(a.yaw*rad),vec(1,1,1)));
@@ -1009,7 +1055,8 @@ async function animateCanteen(building){
   }ob.instanceMatrix.needsUpdate=true
  }
  cast[5].root.position.set(8.382,1.934,0);
- cast[4].root.position.y=1.849;
+ // Free up the weighing platform. The second visitor collects utensils.
+ cast[4].root.position.set(-.03,.985,0);
  const water=new T.Mesh(new T.CylinderGeometry(.008,.014,.19,9),new T.MeshStandardMaterial({color:0x97d9eb,transparent:true,opacity:.75,roughness:.19}));
  water.rotation.x=PI/2;water.position.set(8.377,2.753,1.024);group.add(water);
  const drops=new T.InstancedMesh(new T.SphereGeometry(.0047,5,4),water.material,24);group.add(drops);
@@ -1074,12 +1121,12 @@ async function animateCanteen(building){
   [9,13.83,[[-7.55,1.102],[-7.35,.28],[-6.82,-.018],[-5.0,-.018],[-4.05,.012],[-3.5,.33],[-3.462,.88]]],
   [18.64,25.25,[[-3.462,.88],[-3.13,.13],[-2.65,-.053],[1.9,-.038],[2.79,.32],[2.894,1.091]]],
   [29.58,35.47,[[2.894,1.091],[3.123,.20],[3.37,-.46],[3.37,-3.5],[3.71,-4.005],[3.868,-4.43],[4.235,-4.45]]],
-  [48.68,55.87,[[4.235,-4.45],[3.84,-4.44],[3.79,-3.81],[4.21,-3.535],[5.48,-3.535],[5.793,-3.21],[5.793,-.17],[6.064,.252],[7.126,.37],[7.334,.83],[7.334,1.551]]],
-  [59.6,68.7,[[7.334,1.551],[7.061,.61],[6.061,.02],[5.80,-.407],[5.80,-5.94],[6.194,-6.5],[7.453,-6.885],[7.49,-7.33]]]
+  [48.68,timeline.arrive,[[4.235,-4.45],[3.84,-4.44],[3.79,-3.81],[4.21,-3.535],[5.48,-3.535],[5.793,-3.21],[5.793,-.17],[5.772,1.697]]],
+  [timeline.sent,77.7,[[7.336,1.697],[7.061,.61],[6.061,.02],[5.80,-.407],[5.80,-5.94],[6.194,-6.5],[7.453,-6.885],[7.49,-7.33]]]
  ].map(([begin,end,pts])=>{
   const path=new T.CatmullRomCurve3(pts.map(p=>V(p)));path.arcLengthDivisions=450;return {begin,end,path,len:path.getLength()}
  });
- const angles=[[0,0],[6,11],[7.2,0],[8.68,0],[9.54,-131],[10.27,-90],[12.35,-90],[13.51,0],[18.33,0],[19.21,-135],[19.99,-90],[23.63,-90],[25,0],[29.32,0],[30.57,-170],[31.33,-180],[34,-180],[34.67,-136],[35.55,-180],[48.53,-180],[49.35,-326],[49.85,-397],[50.4,-450],[51.5,-450],[52.07,-360],[54.1,-360],[54.9,-448],[55.78,-360],[59.19,-360],[60.16,-220],[60.9,-233],[61.71,-180],[66.38,-180],[67.55,-109],[68.7,-180]];
+ const angles=[[0,0],[6,11],[7.2,0],[8.68,0],[9.54,-131],[10.27,-90],[12.35,-90],[13.51,0],[18.33,0],[19.21,-135],[19.99,-90],[23.63,-90],[25,0],[29.32,0],[30.57,-170],[31.33,-180],[34,-180],[34.67,-136],[35.55,-180],[48.53,-180],[49.35,-326],[49.85,-397],[50.4,-450],[51.5,-450],[52.07,-360],[68.28,-360],[69.24,-220],[69.84,-233],[70.68,-180],[75.36,-180],[76.53,-109],[77.7,-180]];
  function travel(t){
   let p=vec(),speed=0,distance=0;
   for(const {path,len,begin,end} of paths){
@@ -1093,6 +1140,19 @@ async function animateCanteen(building){
    const [a,x]=angles[i-1],[b,y]=angles[i];if(t<a)break;
    const f=ramp(t,a,b);angle=mix(x,y,f);turn=sin(PI*f)*min(1,abs(y-x)/116)
   }return {p,angle:angle*rad,speed,distance,turn}
+ }
+ function flavorWalk(t){
+  const S=(a,b)=>ramp(t,a,b);
+  const [startX,startY]=recovery.point('intake',true);
+  const finish=recovery.frame(timeline.arrive,true);
+  const out=S(29.58,30.44),east=S(30.09,34.47),sit=S(34.44,35.58);
+  const away=S(48.68,49.67),cross=S(49.39,54.25),north=S(53.95,timeline.arrive);
+  const x=mix(mix(startX,2.464,east),finish.x,cross);
+  const y=mix(mix(mix(mix(startY-.755,3.22,out),2.49,sit),3.28,away),finish.y,north);
+  const angle=-PI/2*(S(29.35,30.54)+S(34.46,35.48)-S(48.58,49.79)-S(53.8,54.97));
+  const distance=.39*out+5.234*east+.73*sit+.79*away+4.331*cross+1.373*north;
+  const speed=windowed(t,29.58,30.63,34.42,35.53)+windowed(t,48.68,49.7,54.29,55.45);
+  return {p:vec(x,y,finish.z),angle,speed,distance,turn:abs(sin(2*angle))}
  }
  const cursor=new T.Group();group.add(cursor);
  const halo=new T.Mesh(new T.RingGeometry(.34,.393,56),new T.MeshBasicMaterial({color:0xf9b63d,side:T.DoubleSide,toneMapped:false}));halo.position.z=.028;cursor.add(halo);
@@ -1114,21 +1174,33 @@ async function animateCanteen(building){
   panel.rotation.x=PI/2-.129;panel.position.set(3.434,1.866,1.396);group.add(panel);return panel
  });
  const belt=[4,5,6].map(id=>{for(const ob of objs[id])ob.matrixAutoUpdate=true;return objs[id]});
- function student(t){
-  const {p,angle,speed,distance,turn}=travel(t),S=(a,b)=>ramp(t,a,b),W=(...a)=>windowed(t,...a);
+ function student(t,opt={}){
+  const upper=!!opt.upper;
+  let {p,angle,speed,distance,turn}=upper?flavorWalk(t):travel(t);
+  const S=(a,b)=>ramp(t,a,b),W=(...a)=>windowed(t,...a);
+  const cycle=recovery.frame(t,upper,opt.clear);
+  const post=t>=timeline.arrive&&t<=timeline.sent;
+  if(post){
+   p.set(cycle.x,cycle.y,cycle.z);angle=0;speed=turn=0
+  }
+  if(upper)stand.position.set(2.464,2.49,recovery.stations.flavor.levelM);
+  else stand.position.set(4.235,-4.45,0);
   const step=distance/1.10,phase=step*tau,sway=sin(phase)*speed,up=sin(phase)**2*speed,
-   breath=sin(t*1.95),small=sin(t*1.57),hold=W(6.91,7.99,58.1,58.91),
+   breath=sin(t*1.95),small=sin(t*1.57),hold=W(6.91,7.99,timeline.placedEmpty,timeline.drive),
    take=W(7.17,7.96,8.06,8.81),choose=W(13.83,14.52,17.76,18.48),pay=W(25.26,26.22,28.67,29.45),
    phoneOut=lesson?.active?0:W(26.15,26.85,28.28,28.85),useSpoon=W(14.44,14.96,17.31,17.88),
    sit=W(36.75,38.07,45.67,46.97),atTable=W(35.5,36.52,47.32,48.23),eat=W(36.91,37.59,45.68,46.35),
-   handoff=W(55.93,56.95,58.01,59.02),push=S(57.08,58.08),leanForward=W(35.5,36.52,37.18,38.12)+W(45.68,46.49,47.38,48.42),
+   handoff=cycle.atScale*(1-.74*cycle.release)+cycle.nearChute*.74+cycle.toBelt*(1-cycle.handover),leanForward=W(35.5,36.52,37.18,38.12)+W(45.68,46.49,47.38,48.42),
    course=t<41.88?0:1,biteTime=t-38.06-course*3.82,
    raised=windowed(biteTime,.65,1.78,2.11,3.43)*eat;
-  hero.root.position.copy(p);hero.root.rotation.z=angle;hero.root.visible=t<68.88;
+  hero.root.position.copy(p);hero.root.rotation.z=angle;hero.root.visible=t<77.86;
   cursor.position.copy(p);cursor.visible=hero.root.visible;halo.scale.setScalar(1+.046*small);
   const chairOut=W(33.36,34.66,36.96,38.07)+W(45.67,46.69,49.43,50.29);
   for(const [ob,i] of movingChair){
-   ob.setMatrixAt(i,chair.compose(vec(4.235,0,4.448-.525*chairOut),rotY(PI),vec(1,1,1)));ob.instanceMatrix.needsUpdate=true
+   ob.setMatrixAt(i,chair.compose(vec(4.235,0,4.448-.525*(upper?0:chairOut)),rotY(PI),vec(1,1,1)));ob.instanceMatrix.needsUpdate=true
+  }
+  for(const [ob,i] of upperChair){
+   ob.setMatrixAt(i,chair.compose(vec(2.464,recovery.stations.flavor.levelM,-2.49-.391*(upper?chairOut:0)),rotY(PI),vec(1,1,1)));ob.instanceMatrix.needsUpdate=true
   }
   const pelvis=vec(-.025*sway+.006*breath,.006*small-.048*sit,.928-.038*speed+.031*up+.004*breath-.385*sit-.035*leanForward-.026*choose);
   const lean=.017*breath-.212*take-.26*choose-.259*pay-.13*sit-.48*leanForward-.29*handoff-.067*raised;
@@ -1138,13 +1210,14 @@ async function animateCanteen(building){
   let tx=0,ty=.419,tz=1.061+.009*up+.005*breath;
   function trayAt(a,x,y,z){tx=mix(tx,x,a);ty=mix(ty,y,a);tz=mix(tz,z,a)}
   trayAt(1-S(8.08,8.81),-.045,.637,1.107);tz+=.063*W(8.04,8.26,8.39,8.83);
-  trayAt(choose,-.125,.396,.831);trayAt(pay,0,.734,.966);
-  trayAt(atTable,0,.515,.766);trayAt(handoff,0,.624+.205*push,.884);
-  const released=t>=58.04,dishPoint=vec(tx,ty,tz);
-  tray.position.copy(dishPoint).applyAxisAngle(vec(0,0,1),angle).add(p);tray.rotation.z=angle;
+  trayAt(choose,-.125,.396,.831);trayAt(pay,0,.755,(upper?recovery.stations.flavor:recovery.stations.self).intake[2]+.002);
+  trayAt(atTable,0,.515,.766);
+  if(post)trayAt(1,0,cycle.reach,cycle.height);
+  const dishPoint=vec(tx,ty,tz);
+  tray.position.copy(dishPoint).applyAxisAngle(vec(0,0,1),angle).add(p);
+  tray.rotation.set(post?cycle.angle:0,0,angle,'ZXY');
   if(t<=8.08)tray.position.set(-7.595,1.739,1.107);
-  if(released){tray.position.set(7.334,2.38+(t-58.04)*.42,.884);tray.rotation.z=0}
-  tray.visible=t<64.05;china.visible=true;empty.visible=false;
+  tray.visible=cycle.visible;china.visible=true;empty.visible=false;
   for(let i=0;i<3;i++){
    const f=[S(16.09,16.68),S(17.63,18.23),S(14.1,14.59)][i]*(1-[S(39.79,40.39),S(43.78,44.45),S(40.18,44.13)][i]);
    const ob=food[i];ob.visible=f>.005;ob.scale.z=.08+.92*f;ob.position.z=(1-ob.scale.z)*(i===2?.07:.035)
@@ -1162,12 +1235,20 @@ async function animateCanteen(building){
   blink.intensity=light.visible?.29:0;blink.position.copy(light.position).add(vec(0,0,.07));
   for(let i=0;i<3;i++){
    const y=2.35+((t*.164+i*.93+.24)%2.79);
-   for(const ob of belt[i]){ob.visible=y<4.94&&(t<55.4||t>64.18||y>tray.position.y+.54&&t<=60.8);ob.position.z=-y}
+   for(const ob of belt[i]){ob.visible=y<4.94&&(t<53.3||t>70.12);ob.position.z=-y}
   }
   hero.pose(pelvis,rot,head,(s,h)=>{
    const off=cos(phase+.055)*s*speed;
    let target=vec(.247*s,.022+.228*off,.798+.054*abs(off)+.015*small),pitch=-1.15+.49*off;
-   target.lerp(dishPoint.clone().add(vec(.213*s,-.027,.021)),hold);pitch=mix(pitch,0,hold);
+   const rim=vec(.211*s,-.028,.023);
+   if(post)rim.applyAxisAngle(vec(1,0,0),cycle.angle);
+   // Carry by the rim. Neither hand follows the empty tray past the roller lip.
+   target.lerp(dishPoint.clone().add(rim),hold);pitch=mix(pitch,cycle.angle*.78,hold);
+   if(post){
+    const loose=cycle.release;
+    target.lerp(vec(.272*s,.32,1.026),loose);
+    pitch=mix(pitch,-.44,loose)
+   }
    if(lesson?.active){
     // Let go and take both hands clear of the weighing platform.
     const release=W(26.22,26.64,28.36,28.67);
@@ -1191,9 +1272,14 @@ async function animateCanteen(building){
     const palm=unit(sub(h,hero.j['arm-1'][2]),vec(.025,.12,-.022));
     return [target.lerp(vec(-.231,.468,.824+.003*small),eat),rotate(pitch,0,-.056*small).slerp(palm,eat)]
    }
-   if(released)target.lerp(vec(s*.214,.788,.933),1-S(58.05,58.87));
    return [target,rotate(pitch,0,.056*s*small+(s>0?.65*eat:0))]
   },s=>{
+   if(post){
+    const stride=cycle.step*2,phase=stride-Math.floor(stride);
+    const swing=s===1?Math.min(1,phase*2):Math.max(0,phase*2-1);
+    const dx=(swing-phase)*.385,lift=.052*sin(PI*swing);
+    return [vec(s*.106+dx,s*.051,.114+lift),rotate(-.12*sin(PI*swing))]
+   }
    const f=(step+(s===1?.5:0))%1,flight=f>=.5,v=flight?(f-.5)*2:f*2;
    const lift=flight?sin(PI*v):0,reach=flight?-.275*cos(v*PI):.275-.55*v;
    const z=.114+speed*lift*.109+.04*turn*max(0,s*sin(t*11));
@@ -1251,10 +1337,10 @@ async function animateCanteen(building){
   for(let i=0;i<n;i++){const a=dec.clone();ribbon.add(a);arrows.push({a,path,u:i/n,n})}
  }
  pathLine([[-7.061,-7.025],[-7.061,0],[3.377,0],[3.377,-3.524],[4.584,-3.524]],0x006250,11);
- pathLine([[4.584,-3.524],[5.798,-3.524],[5.798,.31],[7.333,.31],[7.333,1.249]],0xca5625,4);
- function update(t,route){
+ pathLine([[4.584,-3.524],[5.798,-3.524],[5.772,1.697],[6.484,1.697],[7.336,1.697]],0xca5625,4);
+ function update(t,route,opt){
   ribbon.visible=route;
-  const p=student(t);diners(t);
+  const p=student(t,opt);diners(t);
   if(route)for(const {a,path,u,n} of arrows){
    const f=(u+t*.397/n)%1,dir=path.getTangent(f);
    a.position.copy(path.getPoint(f));a.position.z=.021;a.rotation.z=atan2(dir.y,dir.x);
@@ -1269,7 +1355,7 @@ async function animateCanteen(building){
 
 // The nav uses the same scene graph, rotation, zoom and history as the tour.
 const zoneNav=byId('zoneNav');
-const zoneTargets={welcome:'lobby',return:'return',kitchen:'prep'};
+const zoneTargets={welcome:'lobby',intake:'pay',return:'return',intake2:'upperPay',return2:'upperReturn',kitchen:'prep'};
 const standardTour=tours.slice();
 let activeZone='',enteringZone=false;
 function zoneInsets(){
@@ -1364,7 +1450,7 @@ function lessonStep(ts){
  if(!lesson||!live||cam!==liveCam||mode!=='flow'||!ready||failed)return;
  const state=lesson.pose(ts);
  if(!state)return;
- if(!hardware)hardware=lesson.rig(T,building,live);
+ if(!hardware)hardware=lesson.rig(T,building,live,recovery);
  const shot=hardware.move(state,ts,lesson.active);
  if(!handCamera||state.moving){
    handCamera=false;

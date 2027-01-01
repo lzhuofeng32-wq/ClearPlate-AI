@@ -20,9 +20,10 @@ const route=[['welcome','智能迎宾'],['intake','餐前识别'],['dine','入�
 const clamp=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,f)=>a+(b-a)*clamp(f);
 const seg=(p,a,b)=>clamp((p-a)/(b-a));
-const speed={near:1050,card:1250,serve:7480,intake:3590,seat:4020,eat:5450,leave:4270,belt:4620,wash:2150,liveBelt:5750};
+const speed={near:1050,card:1250,serve:7480,intake:3590,seat:4020,eat:5450,leave:4270,scan:3480,redo:1740,pickup:2790,empty:2230,belt:4060,liveScan:2140};
 const {escaped:esc,fmt,clock}=R;
 window.startExperience=(win,site,start)=>{
+ const routeModel=win.trayRoute;
  const doc=win.document,el=key=>doc.getElementById(key),now=()=>win.performance.now();
  const wrap=doc.createElement('div');wrap.id='rtWalk';wrap.hidden=true;
  wrap.innerHTML=`<div id="rtStill" hidden><div id="rtStillScene"></div><div id="rtStandIn"></div></div>
@@ -34,7 +35,14 @@ window.startExperience=(win,site,start)=>{
  <button type="button" id="rtFold" data-rt="fold" title="收起操作面板" aria-expanded="true" aria-label="收起操作面板">${svg('drop')}</button>
  </div>
  <div id="rtPage" role="region" aria-label="当前操作">
+ <div id="rtFloor" role="group" aria-label="选择模拟餐厅" hidden>
+  <button type="button" data-rt="self">一层自选厅</button>
+  <button type="button" data-rt="flavor">二层风味厅</button>
+ </div>
  <div id="rtStory" aria-live="polite"></div>
+ <div id="rtReturnSteps" aria-label="餐后回收进度" hidden>
+  ${['识别','取回','倒净','还盘'].map((v,i)=>`<span><i>${i+1}</i>${v}</span>`).join('')}
+ </div>
  <div id="rtDetail"></div>
  </div>
  <div id="rtFoot">
@@ -53,7 +61,12 @@ window.startExperience=(win,site,start)=>{
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)').matches;
  let here='welcome',ctrl=null,closed=false,soft=null,raf=0,op=null,stepLabel='',action='',box={},layoutTick=0,position='',prevMode=site.demo();
  let near=false,verified=false,wave=-1e6,eventKey='',eventAt=0,arrivalDistance=0,nearTimeout=0;
- let sample=desk().beginSample(),eaten=false,clear=false,returned=false,confirmed=false,completed=false;
+ let sample=desk().beginSample(),eaten=false,clear=false,completed=false;
+ // Until the plate leaves the scale it is safe to rescan. Do not advance on
+ // a nav click, cancelled animation, reconnect or mode change.
+ let upper=false,returnStep=0;
+ const resumeAt=()=>returnStep===4?'result':returnStep?'return':eaten?'return':sample.before?'dine':'intake';
+ const isAfter=()=>here==='return'||here==='result';
  let latestLive='',liveProgress=0,holdEvent=null,simPresence=null;
  const demo=()=>site.demo();
  function returnRow(){
@@ -64,7 +77,7 @@ window.startExperience=(win,site,start)=>{
   return record&&record.after.at>(camera?.after?.at||0)?record:camera
  }
  const getActiveRow=()=>demo()?sample:here==='intake'?desk().latest('intake'):returnRow();
- const required=stage=>stage==='welcome'?['hub','gate','proximity','rfid']:stage==='return'||stage==='result'?['hub','recycle','camera','scale']:stage==='kitchen'?['hub','kitchen']:[];
+ const required=stage=>stage==='welcome'?['hub','gate','proximity','rfid']:stage==='intake'?['hub','camera','scale']:stage==='return'||stage==='result'?['hub','recycle','camera','scale']:stage==='kitchen'?['hub','kitchen']:[];
  const missing=()=>required(here).filter(k=>!site.online(k));
  const idOrBlank=x=>esc(x||'—');
  function line(a,b,ok=false){return `<div class="rtLine"><span>${a}</span><b class="${ok?'rtGreen':''}">${b}</b></div>`}
@@ -76,7 +89,7 @@ window.startExperience=(win,site,start)=>{
   return `<div class="rtSnap">${file}<span>${label}<b>${fmt(x.g)}</b><small>${showId?idOrBlank(x.tray):''}</small></span></div>`
  }
  function markSteps(){
-  const done=[verified,!!sample.before,eaten,returned,completed];
+  const done=[verified,!!sample.before,eaten,returnStep===4,completed];
   for(const [i,b] of Array.from(nav.querySelectorAll('button')).entries()){
    const k=b.dataset.place;
    b.setAttribute('aria-current',String(here===k));
@@ -111,16 +124,18 @@ window.startExperience=(win,site,start)=>{
   if(!api.active||op||!action||!demo()||!pin.textContent||v.z<0||v.z>1){pin.hidden=true;return}
   const {right,top,bottom,w,h}=box;
   const x=(v.x+1)*.5*w,y=(1-v.y)*.5*h;
-  const head=here==='welcome',above=head?6:here==='return'?70:here==='intake'&&sample.before?Math.max(65,box.available*.24):52;
+  const head=here==='welcome',above=head?6:here==='return'?(returnStep===0?45:70):here==='intake'&&sample.before?Math.max(65,box.available*.24):52;
   if(!right||x<32||x>right-20||y<top-18||y>bottom+15){pin.hidden=true;return}
   pin.hidden=false;
-  const xpos=Math.min(right-75,Math.max(75,x)),ypos=Math.min(bottom-4,Math.max(top+42,y-above));
+  const offset=here==='return'&&returnStep===0?Math.min(box.available*.108,58):0;
+  const xpos=Math.min(right-75,Math.max(75,x+offset)),ypos=Math.min(bottom-4,Math.max(top+42,y-above));
   const value='translate3d('+Math.round(xpos)+'px,'+Math.round(ypos)+'px,0) translate(-50%,-100%)';
   if(position!==value){position=value;pin.style.transform=value}
  }
  function updateStill(){
   if(!soft)return;
-  el('rtStill').hidden=false;el('rtStillScene').style.backgroundImage='url("'+soft.extra[stageMap[here]]+'")';
+  const place=upper&&demo()?({intake:'upperPay',return:'upperReturn',result:'upperReturn',dine:'upper'}[here]||stageMap[here]):stageMap[here];
+  el('rtStill').hidden=false;el('rtStillScene').style.backgroundImage='url("'+soft.extra[place]+'")';
   const host=el('rtStandIn');
   const flag=verified?'wave':near?'listen':'still';
   const item=getActiveRow();
@@ -130,12 +145,37 @@ window.startExperience=(win,site,start)=>{
    if(host.dataset.drawn!==flag){host.innerHTML=`<button data-rt="act" aria-label="小穗迎宾"><img src="${esc(src)}" alt="小穗"></button>`;host.dataset.drawn=flag}
   }else{
    host.dataset.drawn='';
-   host.innerHTML=here==='return'?`<div id="rtFlatBelt"><i></i><img alt="回收餐盘" src="${esc(phase?.photo||'')}" ${phase?'':'hidden'}></div>`:phase?`<img src="${esc(phase.photo)}" alt="餐盘图像">`:''
+   if(isAfter()){
+    const action=op?.kind;
+    const clean=demo()&&(returnStep>=3||clear);
+    const pos=action==='belt'||returnStep===4?2:action==='empty'||[2,3].includes(returnStep)?1:0;
+    const pic=demo()?(clean?null:(item?.after||samples[0].querySelector('img').src)):item?.after;
+    const image=typeof pic==='string'?pic:pic?.photo;
+    host.innerHTML=`<div class="rtStationStrip">
+     ${['识别台','残食口','空盘带'].map((title,i)=>`<span class="${i===pos?'active':''}">${i===pos&&image?`<img src="${esc(image)}" alt="餐后照">`:`<i>0${i+1}</i>`}${title}</span>`).join('')}
+    </div>`
+   }else host.innerHTML=phase?.photo?`<img src="${esc(phase.photo)}" alt="餐盘图像">`:''
   }
   wrap.classList.add('rtSoft')
  }
+ function updateControls(){
+  const floor=el('rtFloor'),steps=el('rtReturnSteps');
+  const supported=['intake','return','dine'].includes(here);
+  floor.hidden=!(demo()&&supported&&!op&&!returnStep);
+  for(const b of floor.children)b.setAttribute('aria-pressed',String((b.dataset.rt==='flavor')===upper));
+  steps.hidden=!(demo()&&here==='return'&&returnStep<4);
+  for(const [i,b] of Array.from(steps.children).entries()){
+   const skipped=clear&&i===2;
+   b.classList.toggle('skip',skipped);
+   b.classList.toggle('done',i<returnStep&&!skipped);
+   b.setAttribute('aria-current',i===returnStep?'step':'false');
+   b.firstChild.textContent=skipped?'–':i<returnStep?'✓':i+1
+  }
+  wrap.dataset.level=demo()&&supported?(upper?'2':'1'):'';
+  wrap.dataset.recovery=demo()&&isAfter()?String(returnStep):''
+ }
  function status(title,copy,html,kind,label,short='',aside='',ico='next'){
-  action=kind;
+  action=kind;updateControls();
   const content=`<h2>${title}</h2><p>${copy}</p>`;
   if(story.innerHTML!==content)story.innerHTML=content;
   if(detail.innerHTML!==html)detail.innerHTML=html;
@@ -172,27 +212,30 @@ window.startExperience=(win,site,start)=>{
   }
   if(here==='welcome'){
    const cards=badges(['proximity','rfid']);
-   if(verified)return status('欢迎来禾里用餐！','我是小穗。请按需取餐，打好菜后记得先拍一张餐盘照。',line('校园卡','已核验',true)+line('迎宾成功',clock(eventAt,true))+cards,'serve','去自选菜区','去打菜',choice('voice',greetingLabel(),'tap')+choice('wave','再挥手','welcome'));
+   if(verified)return status('欢迎来禾里用餐！','我是小穗。请按需取餐，打好菜后记得先拍一张餐盘照。',line('校园卡','已核验',true)+line('迎宾成功',clock(eventAt,true))+cards,'serve','去自选菜区','去打菜',choice('voice',greetingLabel(),'tap')+choice('flavorStart','去二层风味厅','next'));
    if(near)return status('小穗发现你了',soft?'点击下方校园卡，模拟读卡核验。':'点击画面中的读卡器，或将下方校园卡拖到读卡器上。',line('人员接近',arrivalDistance+' cm',true)+`<button class="rtID" type="button" data-rt="card" aria-label="校园卡，点击或拖到感应区">${svg('card')}<span><b>校园卡</b><small>HELI · CAMPUS</small></span>${svg('tap')}</button>`,'card','刷校园卡','感应区','', 'card');
    return status('小穗在门口等你','点击场景里的小穗，走近迎宾台，触发距离感应。',line('距离传感器','等待人员接近')+line('校园卡','暂未读取')+cards,'near','走近小穗','点击小穗','', 'tap')
   }
+  if(returnStep&&['intake','dine'].includes(here)){
+   return status(returnStep===4?'已归还这一盘':'餐后照片已记录','同一餐盘的餐前记录已锁定。请完成本次回收，或重新开始下一盘。',preview(sample.after,'餐后净重'),returnStep===4?'compare':'return',returnStep===4?'查看前后对比':'继续回收','',choice('restart','开启新一盘','repeat'))
+  }
   if(here==='intake'){
-   if(sample.after&&!sample.before)return status('这一盘已回收','这次只检测了餐后余量。请开启新一盘，按顺序完成双拍。',preview(sample.after,'餐后净重'),'restart','开启新一盘');
    if(sample.before)return status('餐前建档完成','已经记录这只餐盘的取餐照片和净重。回收时将再次读取盘号。',preview(sample.before,'餐前净重')+line('识别菜品','米饭 · 蔬菜 · 肉类 · 鸡蛋'),eaten?'return':'seat',eaten?'前往回收区':'端餐到座位',eaten?'去回收':'去用餐');
-   return status('打好菜，先拍一张','把餐盘放上识别台，双手离开。相机在秤台读数稳定后拍照。',line('本盘编号',sample.tray)+line('餐前净重','等待放盘')+note('只用盘号与本次用餐流水配对。校园卡只用于迎宾。'),'intake','放盘，拍照称重','点击餐盘','', 'intake')
+   return status('打好菜，先拍一张','把打好菜的餐盘平放在识别台，松开双手。读数稳定后，相机会拍下餐前照。',line('本盘编号',sample.tray)+line('餐前净重','等待放盘')+note('只用盘号与本次用餐流水配对。校园卡只用于迎宾。'),'intake','放盘，拍照称重','点击餐盘','', 'intake')
   }
   if(here==='dine'){
    if(!sample.before)return status('先记录取餐量','要知道最后吃了多少，需要先拍照并称量打好菜的餐盘。',line('餐前记录','等待建档'),'toIntake','去餐前识别');
-   if(eaten)return status(clear?'这一盘吃完啦':'用餐结束','留下餐盘里的食物，把筷子等餐具放回收纳处，再端盘去回收。',line('餐盘编号',sample.tray)+line('下一站','餐盘回收区',true),'leave','去餐盘回收区','去回收');
+   if(eaten)return status(clear?'这一盘吃完啦':'用餐结束',clear?'请先收好筷勺。光盘也要识别，随后可以直接归还。':'筷勺单独回收，食物先留在盘里。请带着原餐盘前往餐后识别台。',line('餐盘编号',sample.tray)+line('下一站','餐盘回收区',true),'leave','去餐盘回收区','去回收');
    return status('这盘准备吃多少？','选择一个模拟情景，观察餐盘里的食物如何变化。',line('取餐净重',fmt(sample.before.g))+`<div class="rtChoice"><button data-rt="some" aria-pressed="${!clear}">有剩余</button><button data-rt="clear" aria-pressed="${clear}">全部吃完</button></div>`,'eat','开始用餐','点击用餐','','dine')
   }
-  if(here==='result'&&sample.after&&confirmed)return summary(sample);
-  if(here==='result')return status('等待两次采集','回收前还需要拍摄同一只餐盘。',line('餐前',sample.before?fmt(sample.before.g):'未采集')+line('餐后',sample.after?fmt(sample.after.g):'未采集'),sample.before?'return':'toIntake',sample.before?'去回收区':'去餐前识别');
-  if(returned&&confirmed)return summary(sample);
-  if(returned)return status('已拍到餐后照片','餐盘停在秤台上。请确认盘号和净重，确认后先分离餐余，再清洗餐盘。',preview(sample.after,'餐后净重')+line('前后配对',sample.before?'同盘 · 已匹配':'缺少餐前记录',!!sample.before),'wash','确认，送去分拣','确认送入',choice('redo','重新检测','repeat'),'return');
-  if(!sample.before)return status('体验餐盘回收','直接演示会载入同一只餐盘的餐前样例。也可只检测餐后剩余。',line('餐盘编号',sample.tray)+line('演示餐前净重',fmt(M.total('before'))),'shortcut','载入样例并回收','模拟回收',choice('alone','仅检测餐后，不配对'));
-  if(!eaten)return status('这盘还没用餐','请先完成用餐，再到传送带上放盘。',preview(sample.before,'餐前净重'),'seat','去用餐');
-  return status('先放盘，再倒菜','请拿走筷子和纸巾。餐盘放上传送带后，会先停带、拍照并称重。',line('餐盘编号',sample.tray)+line('回收机','等待放盘',true)+badges(['camera','scale']),'belt','放盘，模拟回收','启动回收','','return')
+  if(returnStep===4)return summary(sample);
+  if(here==='result')return status('尚未完成回收','完成餐后识别并归还空盘后，可以查看两次采集结果。',line('餐前',sample.before?fmt(sample.before.g):'未采集')+line('餐后','未采集'),sample.before?'return':'toIntake',sample.before?'去回收区':'去餐前识别');
+  if(returnStep===1)return status('识别完成，请取回餐盘',clear?'光盘已确认。请从秤台取回餐盘，直接送往右侧的空盘带。':'请核对重量，双手拿起餐盘，移到相邻的橙色残食投放口。',preview(sample.after,'餐后净重')+line('前后配对',sample.before?'同盘 · 已匹配':'缺少餐前记录',!!sample.before),'pickup','取回餐盘','取回餐盘',choice('redo','重新检测','repeat'),'tap');
+  if(returnStep===2)return status('倒净残食','对准圆形投放口，倾斜餐盘，让剩余食物落入收集桶。',line('餐后净重已锁定',fmt(sample.after.g),true)+line('投放位置','02 · 残食口'),'empty','倾斜餐盘，倒净残食','倒净残食','','drop');
+  if(returnStep===3)return status(clear?'光盘，直接归还':'已倒净，归还空盘','将空盘平放在右侧传送带，松开双手，由传送带送往洗消区。',line('餐盘编号',sample.tray)+line('餐后识别净重',fmt(sample.after.g),true),'belt','送回空盘','归还空盘','','return');
+  if(!sample.before)return status('先识别，再倒净','将用过的餐盘放在左侧识别台。演示可载入同一盘的餐前记录。',line('餐盘编号',sample.tray)+line('样例餐前净重',fmt(M.total('before'))),'shortcut','载入样例并识别','放上识别台',choice('alone','仅检测餐后，不配对'));
+  if(!eaten)return status('这盘还没用餐','请先用餐，保留盘内的剩余食物再来识别。',preview(sample.before,'餐前净重'),'seat','去用餐');
+  return status('餐后识别',clear?'将空盘平放到左侧识别台，确认本次光盘。':'餐具和纸巾先分开。把保留剩食的餐盘放到识别台，松手后拍照称重。',line('餐盘编号',sample.tray)+line('识别台','等待放盘',true)+badges(['camera','scale']),'scan','放盘，开始识别','放上识别台','','intake')
  }
  function summary(row){
   const out=M.result(row),complete=row.before&&row.after;
@@ -236,7 +279,7 @@ window.startExperience=(win,site,start)=>{
    return status('餐盘检测面板','这条记录只有餐后数据，无法估计食用量。',preview({photo:last.photo,g:last.weight,tray:last.id},'餐后净重')+line('采集时间',clock(last.time,true))+badges(['camera','scale']),'inspect','查看餐盘检测','',manual)
   }
   if(row?.after)return summary(row);
-  return status('餐盘检测面板',online?'回收机检测成功后，这里将出现餐盘照片、编号和净重。':'回收机尚未接入。等待网关上报两次照片和同一用餐流水。',badges(['recycle','camera','scale'])+line('现场记录','等待回收'),'network','查看设备运维','',manual)
+  return status('餐盘检测面板',online?'请先将餐盘放到识别台，读数完成后取盘，倒净残食再还盘。':'回收机尚未接入。等待网关上报两次照片和同一用餐流水。',badges(['recycle','camera','scale'])+line('现场记录','等待回收'),'network','查看设备运维','',manual)
  }
  function phaseName(op,f){
   const intro=['靠近迎宾台','刷卡核验中','取盘中','选择自选菜','前往识别台'];
@@ -249,9 +292,12 @@ window.startExperience=(win,site,start)=>{
    case 'leave':return journey(6,'前往回收区','把筷子放回收纳处，带上餐盘和剩余食物。');
    case 'eat':return f<.5?journey(7,'正在用餐','观察学生夹菜和餐盘里食物的变化。'):journey(8,'继续用餐',clear?'这次情景会把盘里的食物吃完。':'保留少量食物，用于演示餐余识别。');
    case 'intake':return f<.32?journey(9,'放上识别台','等待双手离开秤台，读取盘号。'):f<.75?journey(10,'采集餐前照片','保持餐盘静止，识别各分格中的食物。'):journey(11,'秤台读数已稳定','扣除空盘重，关联本次用餐流水。');
-   case 'wash':return journey(16,'传送带重新启动','餐盘前往分拣区，去除餐余后再清洗消毒。');
-   case 'liveBelt':return journey(17,'收到现场回收事件','正在用三维动画回放本次检测，设备以现场状态为准。');
-   case 'belt':return f<.315?journey(12,'放上传送带','将餐盘平放在输送带前端，双手离开。'):f<.615?journey(13,'餐盘进入检测区','传送带将餐盘移至上方相机下方。'):f<.85?journey(14,'停带拍照','餐盘已就位，在倒掉剩菜前拍摄餐后照。'):journey(15,'核对餐余重量','秤台稳定后减去皮重，读取食物净重。')
+   case 'liveScan':return journey(17,'收到餐后识别事件','正在回放采集过程，设备动作以现场为准。');
+   case 'redo':return journey(18,'重新检测','餐盘保持在秤台上，重新读取餐余净重。');
+   case 'pickup':return f<.45?journey(19,'双手取回餐盘','称量已完成，双手握住餐盘边缘再抬起。'):clear?journey(20,'光盘免倾倒','这一盘没有剩食，可以直接送回空盘。'):journey(21,'移至残食口','请将餐盘对准橙色标牌下方的圆形投放口。');
+   case 'empty':return f<.63?journey(22,'正在倒净残食','缓慢倾斜餐盘，将剩余食物倒入收集桶。'):journey(23,'扶平空盘','残食已倒净，准备把空盘送上右侧传送带。');
+   case 'belt':return f<.61?journey(24,'放上空盘带','将空盘放平，双手离开滚筒。'):journey(25,'空盘传送中','传送带将空盘送往洗消区。');
+   case 'scan':return f<.366?journey(12,'平放餐盘','把盘子放在左侧绿色识别台中央，保留剩余食物。'):f<.53?journey(13,'双手离盘','等待秤台读数稳定。'):f<.85?journey(14,'称重并拍照','读取盘号，拍摄餐后照，扣除空盘重。'):journey(15,'核对餐余重量','本次识别已完成，餐盘仍在秤台上。')
   }
  }
  function phaseView(force=false){
@@ -266,7 +312,6 @@ window.startExperience=(win,site,start)=>{
    status(title,description,html,walking?'skip':'',walking?'跳过行走':'进行中','','',walking?'skip':'next')
   }
   progress.firstChild.style.transform='scaleX('+op.f+')';
-  if(soft&&el('rtFlatBelt'))el('rtFlatBelt').style.setProperty('--pos',String(beltPosition()))
  }
  function cancel(){
   if(raf)win.cancelAnimationFrame(raf);raf=0;op=null;
@@ -274,7 +319,7 @@ window.startExperience=(win,site,start)=>{
  }
  function animate(kind,then){
   if(op||closed||!api.active)return;
-  const duration=speed[kind]*(reduced?.24:1);
+  const duration=(kind==='pickup'&&clear?3050:speed[kind])*(reduced?.24:1);
   op={kind,start:now(),duration,then,f:0};stepLabel='';pin.hidden=true;
   function step(ts){
    if(!op||closed||!api.active)return;
@@ -290,9 +335,11 @@ window.startExperience=(win,site,start)=>{
   const done=op.then;cancel();done();
   if(!closed&&api.active){render();ctrl?.resetView()}
  }
- function beltPosition(){
-  if(!demo())return op?.kind==='liveBelt'?mix(.225,1,op.f):liveProgress;
-  return op?.kind==='belt'?.70*op.f:op?.kind==='wash'?mix(.70,1,op.f):confirmed?1:returned?.70:0
+ function returnClock(kind,frac){
+  const {epochs:a,time}=routeModel;
+  if(!demo())return kind==='liveScan'?time(kind,frac):liveProgress?a.read:a.arrive;
+  if(['scan','redo','pickup','empty','belt'].includes(kind))return time(kind,frac,clear);
+  return [a.arrive,a.read,a.atChute,a.empty,a.sent][returnStep]
  }
  function pose(ts){
   const simulated=demo(),row=getActiveRow();
@@ -301,11 +348,11 @@ window.startExperience=(win,site,start)=>{
   const moving=['serve','seat','leave'].includes(kind);
   const actor=simulated,plate=simulated;
   const body={approach:kind==='near'?frac:near?1:0,near,welcomed:verified,wave,tapProgress:kind==='card'?frac:0,
-   stage,t,progress:f,actor,plate,moving,id:row?.tray||'—',grams:simulated?M.total('after',clear):row?.after?.g,clear,
+   stage,t,progress:f,actor,plate,moving,upper:simulated&&upper&&!['welcome','kitchen'].includes(stage),returnStep,kind,id:row?.tray||'—',grams:simulated?M.total('after',clear):row?.after?.g,clear,
    simulated,speaking,served:simulated?M.total('before'):row?.before?.g,
    online:here==='welcome'?site.online('gate'):stage==='return'?site.online('recycle'):site.online('hub')};
   if(moving){
-   const [begin,end]=kind==='serve'?[4.76,25.15]:kind==='seat'?[28.17,38.16]:[45.54,55.83];
+   const [begin,end]=kind==='serve'?[4.76,25.15]:kind==='seat'?[28.17,38.16]:[45.54,routeModel.epochs.arrive];
    return {...body,stage:'transit',t:mix(begin,end,frac)}
   }
   if(stage==='intake'){
@@ -314,14 +361,18 @@ window.startExperience=(win,site,start)=>{
   }
   if(stage==='dine')t=kind==='eat'?mix(38.16,45.54,frac):eaten?45.54:38.16;
   if(stage==='return'){
-   f=beltPosition();
-   t=f<.225?mix(55.83,58.04,f/.225):f<.70?mix(58.04,60.8,seg(f,.225,.70)):mix(60.8,62.54,seg(f,.70,1));
-   if(!simulated){body.plate=kind==='liveBelt';body.clear=row?.after?.g===0}
+   t=returnClock(kind,frac);
+   f=seg(t,routeModel.epochs.arrive,routeModel.epochs.sent);
+   if(!simulated){
+    body.plate=kind==='liveScan';body.clear=row?.after?.g===0;
+    body.grams=site.latest()?.weight??row?.after?.g
+   }else if(returnStep===4){body.plate=false;body.actor=false}
   }
   return {...body,t,progress:f}
  }
  function visit(k){
-  if(k==='result'&&returnRow()?.after&&(!demo()||confirmed)){compare();return}
+  if(demo()&&returnStep>0&&returnStep<4&&k==='result')k='return';
+  if(k==='result'&&returnRow()?.after&&(!demo()||returnStep===4)){cancel();compare();return}
   stopVoice();cancel();
   if(here!=='kitchen')holdEvent=here;
   here=k;fold(false);pin.hidden=true;el('rtPage').scrollTop=0;
@@ -330,21 +381,22 @@ window.startExperience=(win,site,start)=>{
  function fresh(){
   stopVoice();cancel();
   sample=desk().beginSample();eaten=false;clear=false;
-  returned=confirmed=completed=near=verified=false;wave=-1e6;
+  upper=false;returnStep=0;completed=near=verified=false;wave=-1e6;
   eventAt=0;eventKey='';site.clear();visit('welcome')
  }
  function compare(row=returnRow()){
-  if(!row?.after||el('prReport')?.open)return;
+  if(!row?.after||el('prReport')?.open||demo()&&returnStep!==4)return;
   const simulated=demo();
   if(simulated)completed=true;
   here='result';render();markSteps();
   const target=simulated?row:desk().withWeights(row);
   R.show(doc,target,{next:simulated?fresh:undefined,adjust:!simulated&&M.result(target).imagesOnly?()=>desk().reviewInDesk(row):null,exit:()=>{if(api.active&&!closed)render()}})
  }
- function receive(){
-  animate('belt',()=>{
+ function receive(retry=false){
+  if(!demo()||returnStep!==(retry?1:0)||!eaten)return;
+  animate(retry?'redo':'scan',()=>{
    if(!sample.after)sample=desk().sample(sample,'after',clear);
-   returned=true;confirmed=false;
+   returnStep=1;
    desk().infer(sample.after);
    site.publish(sample)
   })
@@ -381,7 +433,13 @@ window.startExperience=(win,site,start)=>{
    case 'wave':wave=now();break;
    case 'near':animate('near',()=>site.arrive(false));break;
    case 'card':animate('card',()=>site.arrive(true));break;
-   case 'serve':stopVoice();animate('serve',()=>visit('intake'));break;
+   case 'self':case 'flavor':
+    if(returnStep)break;
+    upper=key==='flavor';render();ctrl?.resetView();break;
+   case 'flavorStart':stopVoice();upper=true;visit(resumeAt());break;
+   case 'serve':stopVoice();upper=false;
+    if(sample.before||returnStep){visit(resumeAt());break}
+    animate('serve',()=>visit('intake'));break;
    case 'intake':animate('intake',()=>{
     sample=desk().sample(sample,'before');desk().infer(sample.before)
    });break;
@@ -393,9 +451,12 @@ window.startExperience=(win,site,start)=>{
     sample=desk().sample(sample,'before');desk().infer(sample.before);
     eaten=true;receive();break;
    case 'alone':eaten=true;receive();break;
-   case 'belt':case 'redo':receive();break;
-   case 'wash':animate('wash',()=>{confirmed=true;compare()});break;
-   case 'replay':here='return';returned=confirmed=false;receive();break
+   case 'scan':receive();break;
+   case 'redo':receive(true);break;
+   case 'pickup':if(returnStep===1)animate('pickup',()=>{returnStep=clear?3:2});break;
+   case 'empty':if(returnStep===2&&!clear)animate('empty',()=>{returnStep=3});break;
+   case 'belt':if(returnStep===3)animate('belt',()=>{returnStep=4;compare()});break;
+   case 'replay':here='return';returnStep=0;completed=false;receive();break
   }
  }
 
@@ -422,7 +483,7 @@ window.startExperience=(win,site,start)=>{
   }
   if(!demo()){
    if(!datos.at||datos.scanError){
-    if(op?.kind==='liveBelt')cancel();
+    if(op?.kind==='liveScan')cancel();
     liveProgress=0
    }else{
     const row=returnRow(),last=site.latest();
@@ -430,10 +491,10 @@ window.startExperience=(win,site,start)=>{
     const key=newest?newest.id+'-'+newest.time:row?.after&&row.key;
     if(key&&key!==latestLive&&['return','result'].includes(here)){
      latestLive=key;
-     if(op?.kind==='liveBelt')cancel();
+     if(op?.kind==='liveScan')cancel();
      if(!el('prReport')?.open&&Date.now()-(newest?.time||row?.after?.at)<15000){
       if(here==='result')here='return';
-      animate('liveBelt',()=>{liveProgress=1})
+      animate('liveScan',()=>{liveProgress=1})
      }else liveProgress=1
     }
    }
@@ -505,6 +566,9 @@ window.startExperience=(win,site,start)=>{
   show(key,failed){
    if(closed)return;
    wrap.hidden=false;this.active=true;
+   if(['intake2','return2','intake','return'].includes(key)){
+    upper=key.endsWith('2');key=key.replace(/2$/,'')
+   }
    if(key&&stageMap[key]){cancel();here=key}
    fold(false);refresh();schedule()
   },

@@ -47,7 +47,7 @@ def tour():
         "SCENE": json.dumps(scene, ensure_ascii=False).replace("<", r"\u003c"),
         "IMPORTS": json.dumps({"imports": libraries}),
         "intro": text("tour/intro.js"),
-        "viewer": text("tour/viewer.js"),
+        "viewer": text("tour/recovery.js") + "\n" + text("tour/viewer.js"),
     }
     html = re.sub(r"@@(\w+)@@", lambda m: slots[m[1]], text("tour/index.html"))
     return compressed(html.encode("utf-8"))

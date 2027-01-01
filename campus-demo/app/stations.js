@@ -246,6 +246,7 @@ window.addEventListener('dailyrefresh',refresh);
 
 const zoneDevice={welcome:'gate',return:'recycle',kitchen:'kitchen'};
 function paintDots(){
+ frame.document.body.classList.toggle('station-intake',['hub','camera','scale'].every(k=>online(k)));
  for(const key of Object.values(zoneDevice))frame.document.body.classList.toggle('station-'+key,online(key));
  for(const a of frame.document.querySelectorAll('[data-zone-key]')){
   const k=zoneDevice[a.dataset.zoneKey];

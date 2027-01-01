@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="clearplate-release" content="campus-v0.3.0-rc.1">
 <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f8f3">
 <title>禾里智慧食堂 · 校园漫游</title>
@@ -777,8 +778,6 @@ body[data-zone] #pins,body[data-zone] #tools #mark{display:none}
 #rtStandIn{position:absolute;left:var(--rtCenter,31%);top:var(--rtMiddle,50%);transform:translate(-50%,-50%);display:grid;place-items:center}
 #rtStandIn img{display:block;max-width:min(37vw,480px);max-height:47vh;object-fit:contain;border-radius:21px}
 #rtStandIn button img{filter:drop-shadow(0 10px 15px #0003)}
-#rtFlatBelt{overflow:hidden;position:relative;width:min(43vw,540px);aspect-ratio:1.8;border:10px solid #bec7b9;border-radius:16px;background:repeating-linear-gradient(90deg,#123934,#174139 9%,#799588 9.4%,#123934 10%);background-position:calc(420px * var(--pos,0)) 0}
-#rtFlatBelt img{width:44%;position:absolute;left:calc(113% * var(--pos,0));top:20%;height:60%}
 #rtWalk.rtSoft #rtTools button[data-rt=focus]{display:none}
 #rtWalk.rtSoft #rtStandIn::before{display:block;content:'兼容模式 · 分区示意';background:#13372ce6;color:#eefff6;letter-spacing:.08em;font-size:12px;margin-bottom:12px;padding:6px 13px;border-radius:30px}
 @media(max-width:1260px){
@@ -1083,6 +1082,49 @@ dialog#prAdjust{width:min(92vw,520px)}
 }
 @media(max-width:395px){#pcDesk .pcSources button svg{display:none}}
 
+/* Match the physical counter labels in the interactive stepper. */
+#rtFloor{display:flex;padding:3px;border-radius:13px;background:#041f203d;gap:3px;margin-bottom:17px}
+#rtFloor[hidden],#rtReturnSteps[hidden]{display:none}
+#rtWalk #rtFloor button{flex:1;border:1px solid transparent;padding:8px 2px;color:#d2e0d9;background:none;font-size:13px;line-height:1.15;border-radius:10px;font-weight:550}
+#rtWalk #rtFloor button:hover{background:#ffffff0e}
+#rtWalk #rtFloor button[aria-pressed=true]{color:#efffd4;background:#cbf49e24;border-color:#d4f6aa47}
+#rtReturnSteps{display:flex;position:relative;justify-content:space-between;gap:3px;align-items:center;margin-top:15px}
+#rtReturnSteps span{display:flex;gap:5px;align-items:center;color:#acc0b8;font-size:12px;white-space:nowrap}
+#rtReturnSteps i{display:grid;place-items:center;height:19px;width:19px;font-size:10.5px;background:#ffffff10;border:1px solid #ffffff1c;color:inherit;border-radius:50%;font-style:normal}
+#rtReturnSteps span[aria-current=step]{color:var(--rtLime);font-weight:650}
+#rtReturnSteps span[aria-current=step] i{background:var(--rtLime);color:#113c2c}
+#rtReturnSteps span:nth-child(3)[aria-current=step]{color:#ffd099}
+#rtReturnSteps span:nth-child(3)[aria-current=step] i{background:#ffd095}
+#rtReturnSteps .done{color:#c6e8d8}
+#rtReturnSteps .done i{background:#285c4d}
+#rtReturnSteps .skip{opacity:.55;text-decoration:line-through}
+#rtWalk .rtStationStrip{display:flex;gap:8px;justify-content:center;padding:10px;width:min(42vw,408px);background:#05231fbb;border-radius:21px;border:1px solid #ffffff30;backdrop-filter:blur(17px);color:white}
+#rtWalk .rtStationStrip span{display:grid;justify-items:center;align-content:center;gap:10px;flex:1;padding:12px 3px;font-size:13px;border-radius:14px}
+#rtWalk .rtStationStrip i,#rtWalk .rtStationStrip img{font-size:22px;line-height:44px;height:44px;border-radius:6px;font-style:normal}
+#rtWalk .rtStationStrip span.active{background:#d7f6b0;color:#0b4631;font-weight:600}
+#pins button.actionSpot{background:#113d32e8;color:#fff;box-shadow:0 3px 15px #00240c36}
+@media(max-width:760px),(max-height:740px){
+ #rtFloor{margin-bottom:11px}
+ #rtWalk #rtFloor button{font-size:12px;padding:6px 1px}
+ #rtReturnSteps{margin-top:10px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #rtWalk .rtStationStrip{width:min(77vw,390px)}
+ #rtWalk .rtStationStrip span{padding:8px 3px}
+}
+#pins button[data-node]:not(.compact){transform:translate(calc(-50% + var(--station-shift,0%)),calc(-100% - 27px))}
+#pins button[data-node]:not(.compact) i,#pins button[data-node]:not(.compact):before{left:calc(50% - var(--station-shift,0%))}
+.station-intake #pins button[data-node=intake] i{background:#54ff96;box-shadow:0 0 0 5px #1578509c,0 0 13px #86f375}
+#pins button.actionSpot:not(.compact){color:#183f32;background:#ddffa9;border-color:#dff7cd}
+@media(max-width:680px){#pins button[data-node]:not(.compact){transform:translate(calc(-50% + var(--station-shift,0%)),calc(-100% - 22px))}}
+@media(max-width:760px) and (orientation:portrait){
+ #rtWalk[data-rt-stage=return] #rtDetail{gap:6px;margin-top:9px}
+ #rtWalk[data-rt-stage=return] #rtReturnSteps{margin-top:8px}
+ #rtWalk[data-rt-stage=return] #rtStory p{line-height:1.45;margin-top:5px}
+ #rtWalk[data-rt-stage=return] #rtDetail .rtSnap{padding:6px;gap:10px}
+ #rtWalk[data-rt-stage=return] #rtDetail .rtSnap img{width:82px;height:52px}
+}
+
 </style>
 <!--
 The MIT License
@@ -1187,7 +1229,7 @@ THE SOFTWARE.
  <div id="liveControls">
   <button id="livePlay" title="暂停演示"><svg><use href="#pause"/></svg></button>
   <div id="stepRead"><span id="liveLabel"></span><span id="liveTime"></span></div>
-  <input type="range" id="progressLive" min="0" max="69" step=".01" value="0" aria-label="就餐演示进度">
+  <input type="range" id="progressLive" min="0" max="78" step=".01" value="0" aria-label="就餐演示进度">
   <button id="speedLive" aria-label="切换演示速度" title="切换演示速度">1×</button>
   <i></i>
   <button id="viewPlan" title="固定一层鸟瞰"><svg><use href="#ground"/></svg>鸟瞰</button>
