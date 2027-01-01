@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d211e">
+<title>智眼识余 · 禾里智慧食堂</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23122922'/%3E%3Cpath fill='%23c1f583' d='M18 31C10 29 6 21 4 9q13 5 14 22M21 29q-1-12 11-20Q30 24 21 29'/%3E%3Ccircle fill='%23ffd278' cx='18' cy='8' r='4'/%3E%3C/svg%3E">
+<style>__STYLE__</style>
+</head>
+<body data-page="home">
+__ICONS__
+<div id="campus"><div id="scenes">__HERO__</div><canvas id="campus3d" aria-hidden="true"></canvas></div>
+<main id="home" aria-labelledby="brandTitle">
+ <div id="orbitInput" tabindex="0" role="region" aria-label="校园三维视图，拖动旋转，滚轮或双指缩放，按住 Shift 拖动平移，双击或按 Home 键复位" title="拖动旋转 · 滚轮缩放 · 右键拖动平移 · 双击复位"></div>
+ <h1 id="brandTitle"><span>智眼识余</span></h1>
+ <a id="widget" class="glass" href="#tray" aria-label="打开餐盘识别">
+  <div class="widgetHead"><span class="symbol">@scan</span><h2>餐盘识别</h2><span id="previewTag">示例</span><span id="openSmall">@diagonal</span></div>
+  <div class="thumb">
+   <img src="__SAMPLE1__" alt="餐盘剩余食物识别示例" id="previewPic"/>
+   <div id="demoMarks"></div><div class="sweep"></div>
+
+  </div>
+  <div class="action">进入识别 @arrow</div>
+ </a>
+ <a class="beacon" href="#tour" aria-label="进入食堂三维漫游"><span>@cube 进入漫游 @diagonal</span><i></i><b></b></a>
+ <div class="cameraRail">
+  <div id="currentView"><span class="sceneNo">01</span><b></b><span id="sceneName">食堂鸟瞰</span></div>
+  <div id="orbitTools" hidden role="group" aria-label="三维视角控制">
+   <button class="icon" type="button" id="zoomCampusOut" aria-label="缩小" title="缩小（−）">@minus</button>
+   <button class="icon" type="button" id="resetCampus" aria-label="复位视角" title="复位视角（双击背景）">@reset</button>
+   <button class="icon" type="button" id="zoomCampusIn" aria-label="放大" title="放大（+）">@plus</button>
+  </div>
+  <nav aria-label="背景视角" id="thumbs"><button id="prev" aria-label="上一个视角" class="icon">@left</button>__THUMBS__<button id="next" class="icon" aria-label="下一个视角">@right</button></nav>
+  <button class="icon" id="fullscreen" aria-label="全屏" title="全屏">@fullscreen</button>
+ </div>
+<div id="insightLaunchers">
+ <button id="analysisWidget" class="glass analyticsMini" type="button" aria-haspopup="dialog" aria-controls="insightDlg" aria-labelledby="analysisMiniHead">
+  <span class="miniHd">@analytics<b id="analysisMiniHead">数据分析</b><em class="miniSource">模拟</em><i>@diagonal</i></span>
+  <span class="miniVisual carbonPreview"><span class="miniCap">剩余食物碳足迹</span><span id="miniKpi"></span><span id="miniPlot" aria-hidden="true"></span></span>
+ </button>
+ <button id="recipeWidget" class="glass recipeMini" type="button" aria-haspopup="dialog" aria-controls="insightDlg" aria-labelledby="recipeMiniHead">
+  <span class="miniHd">@cloche<b id="recipeMiniHead">菜谱推荐</b><em class="miniSource">模拟</em><i>@diagonal</i></span>
+  <span class="miniVisual recipePreview"><span class="recipeCopy" id="miniRecipe"></span><svg viewBox="0 0 160 135" class="mealArt" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" stroke="none">
+<defs>
+ <linearGradient id="riceBowl" x1=".1" y1=".2" x2=".9" y2=".55"><stop stop-color="#fffbde"/><stop offset=".5" stop-color="#e3ebd3"/><stop offset=".89" stop-color="#90b9a5"/><stop offset="1" stop-color="#648f79"/></linearGradient>
+ <radialGradient id="yolky" cx=".33" cy=".29" r=".72"><stop stop-color="#ffde64"/><stop offset=".68" stop-color="#ffb122"/><stop offset="1" stop-color="#ed8012"/></radialGradient>
+ <linearGradient id="spoons" x1="0" x2=".8" y2=".9"><stop stop-color="#c58748"/><stop offset=".5" stop-color="#ffd194"/><stop offset="1" stop-color="#a16a34"/></linearGradient>
+ <radialGradient id="tomato" cx=".32" cy=".18"><stop stop-color="#ff9962"/><stop offset="1" stop-color="#e95236"/></radialGradient>
+ <linearGradient id="greenVeg" y2="1" x2=".4"><stop stop-color="#c4ed5c"/><stop offset="1" stop-color="#3ba25c"/></linearGradient>
+</defs>
+<g stroke="none">
+ <ellipse fill="#021d1866" cx="83" cy="122" rx="50" ry="6"/>
+ <path fill="#91b59b" d="M53 108h48v10q-24 11-48 0Z"/>
+ <ellipse fill="#f1eed4" cx="77" cy="70" rx="66" ry="20"/>
+ <ellipse fill="#598262" cx="77" cy="72" rx="60" ry="16"/>
+ <path fill="url(#spoons)" d="M75 75l57-71q5-2 6 5L80 78zm16 4 59-61q6 0 5 6L95 82z"/>
+ <path fill="#97c443" d="M75 76C68 51 85 28 103 37Q120 37 118 54Q135 53 132 70L111 77Z"/>
+ <path fill="url(#greenVeg)" d="M67 74Q52 49 37 48Q18 41 18 57C4 60 11 74 28 77L52 87Z"/>
+ <path d="M21 58Q43 66 48 74M99 42L90 68" stroke="#e5fa91" stroke-width="3"/>
+ <path fill="#fbe6b1" d="M33 70Q36 31 81 39Q97 39 114 70L82 88Z"/>
+ <circle cx="112" cy="61" r="16" fill="url(#tomato)"/><path d="M108 52q6-5 12 1" stroke="#ffd4a5" stroke-width="3"/>
+ <path fill="#68a04c" d="M102 50l7-1 2-6 4 6 5-1-4 5-8 2z"/>
+ <path fill="#4caa52" d="M24 77Q20 61 36 59Q37 42 56 51Q75 46 82 64L60 83Z"/>
+ <circle cx="42" cy="64" r="12" fill="#a9d750"/><circle cx="31" cy="68" r="8" fill="#8ac449"/><circle cx="52" cy="61" r="11" fill="#89c448"/>
+ <path fill="#fff7d8" d="M52 68C47 53 60 51 65 46C76 35 97 42 98 51C101 65 115 67 98 79Q63 89 52 68Z"/>
+ <ellipse cx="77" cy="59" rx="16" ry="14" fill="url(#yolky)"/><path d="M68 56q2-6 8-5" stroke="#fff3ae" stroke-width="3.5"/>
+ <path fill="url(#tomato)" d="M32 70q10-12 22-3l9 14-23-3z"/>
+ <path fill="url(#riceBowl)" d="M11 70Q71 89 143 70C135 127 33 138 11 70"/>
+ <path d="M11 70Q72 91 143 70" stroke="#fffae5" stroke-width="5"/>
+ <path d="M18 83Q77 105 136 83" stroke="#44946d" stroke-width="3"/>
+ <path stroke="#fffdea" stroke-width="3.6" d="M33 95l8 6" opacity=".75"/>
+ <path d="M79 113v-11m0 6q-8 0-9-6 6-1 9 6zm0-4q2-7 9-7-1 7-9 7z" stroke="#559b63" stroke-width="1.8" fill="#6bb268"/>
+ <g fill="#fff6aa"><path d="M28 16l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM114 9l1 5 5 1-5 1-1 6-1-6-5-1 5-1z"/></g>
+ <g stroke="#fffde0" stroke-opacity=".8" stroke-width="3"><path d="M57 34c-12-10 9-12 0-25"/><path d="M75 31c-9-8 9-10 2-21"/></g>
+</g></svg>
+</span>
+ </button>
+</div>
+<button type="button" id="opLaunch" title="次日采购与权限管理" aria-haspopup="dialog" aria-controls="opDlg" aria-label="采购后台">@lock<span>采购后台</span></button>
+<div id="suiStack">
+  <button type="button" class="glass" id="policyWidget" aria-haspopup="dialog" aria-controls="policyDlg" aria-labelledby="policyLabel">
+  <span class="policyHead"><span class="symbol">@book</span><span id="policyLabel">政策及相关文献解读</span></span>
+  <span class="policyArt" aria-hidden="true"><svg class="paperBook" aria-hidden="true" focusable="false" viewBox="0 0 224 112" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="paperL" x1="0" x2="1" y1="0" y2=".18">
+   <stop stop-color="#e4e8c9"/><stop offset=".24" stop-color="#fffff3"/><stop offset=".73" stop-color="#f6f6dd"/><stop offset="1" stop-color="#a8b098"/>
+  </linearGradient>
+  <linearGradient id="paperR" x1="0" x2="1" y1=".6" y2=".4">
+   <stop stop-color="#ced4b4"/><stop offset=".29" stop-color="#fffff3"/><stop offset=".85" stop-color="#f9fadd"/><stop offset="1" stop-color="#e0e4c6"/>
+  </linearGradient>
+  <linearGradient id="bookSprout" x2=".6" y2="1">
+   <stop stop-color="#f1ffc7"/><stop offset=".52" stop-color="#c3ed8b"/><stop offset="1" stop-color="#74ae69"/>
+  </linearGradient>
+  <radialGradient id="paperGlow"><stop stop-color="#d5fb9e" stop-opacity=".16"/><stop offset="1" stop-color="#d5fb9e" stop-opacity="0"/></radialGradient>
+
+  <linearGradient id="curlFront" x1="0" y1=".54" x2="1" y2=".46">
+   <stop stop-color="#b4b99e"/><stop offset=".28" stop-color="#ececcf"/><stop offset=".72" stop-color="#fffefa"/><stop offset="1" stop-color="#f2f5db"/>
+  </linearGradient>
+  <linearGradient id="curlBack" x1="0" y1=".45" x2="1" y2=".55">
+   <stop stop-color="#fbffe6"/><stop offset=".24" stop-color="#fffef6"/><stop offset=".7" stop-color="#e8e9c8"/><stop offset="1" stop-color="#a7af8d"/>
+  </linearGradient>
+  <filter id="curlBlur" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="2.1"/></filter>
+  <clipPath id="curlDesk"><path d="M112 50Q93 32 62 34L49 77Q85 74 112 91Q140 74 175 77L162 34Q132 32 112 50Z"/></clipPath>
+ </defs>
+ <ellipse cx="112" cy="58" rx="111" ry="58" fill="url(#paperGlow)"/>
+ <g stroke="#dbf6b7" stroke-width=".65" opacity=".26" fill="none">
+  <path d="M-4 59C22 42 56 82 129 70S191 40 230 49M-4 65C23 48 56 86 129 74S191 46 230 55M-4 71C23 54 56 90 129 78S191 52 230 61M-4 77C23 60 56 94 129 82S191 58 230 67"/>
+ </g>
+ <g fill="#e9ffbc">
+  <path d="M69 14q.7 5.3 5 6-4.3.7-5 6-.7-5.3-5-6 4.3-.7 5-6M162 20q.7 4.3 4 5-3.3.7-4 5-.7-4.3-4-5 3.3-.7 4-5"/>
+  <circle cx="49" cy="33" r="1.5"/><circle cx="177" cy="35" r="1"/><circle cx="147" cy="12" r="1.2"/>
+ </g>
+ <ellipse cx="112" cy="91" rx="76" ry="7" fill="#041712" opacity=".23"/>
+ <path fill="#234938" stroke="#a4d586" stroke-width="1.2" d="M55 42q30-4 57 13 24-17 57-13l17 45q-30-1-66 8-8 7-16 0-31-8-66-8Z"/>
+ <path fill="#aebba1" d="M58 42q31-3 54 10 26-15 54-10l16 42q-43-1-70 10-28-11-70-10Z"/>
+ <path fill="#eff2d6" d="M59 39q31-3 53 12 21-15 53-12l15 43q-44-2-68 11-25-13-68-11Z"/>
+ <path fill="#a5b091" d="M59 38q33-4 53 12 23-16 53-12l12 41q-42-2-65 13-26-15-65-13Z"/>
+ <path fill="url(#paperL)" d="M112 50Q93 32 62 34L49 77Q85 74 112 91Z"/>
+ <path fill="url(#paperR)" d="M112 50Q132 32 162 34L175 77Q140 74 112 91Z"/>
+ <path fill="none" stroke="#fffff2" stroke-width="1.2" d="M50 77q35-3 62 14 28-17 62-14"/>
+ <path fill="#4e895b" d="M141 36q5-1.4 10-1.6l7.8 50-6.4-4.5-4.4 5.4Z"/>
+ <path d="M112 50Q114 32 103 21M112 41Q117 25 130 16" fill="none" stroke="#9fd071" stroke-width="2"/>
+ <path fill="url(#bookSprout)" d="M114 33Q115 12 139 7Q137 30 114 33M109 32Q89 32 85 13Q103 12 109 32"/>
+ <path d="M110 33Q103 24 94 20M114 34Q122 21 132 14" fill="none" stroke="#5b9355" stroke-width="1.15"/>
+ <g class="paperMotion" opacity="0">
+  <animate attributeName="opacity" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.018;0.08;0.575;0.644;0.69;1" values="0;0.35;1;1;0.38;0;0"/>
+  <g clip-path="url(#curlDesk)"><path fill="#243917" opacity=".28" filter="url(#curlBlur)" d="M112 50Q132 32 162 34L175 77Q140 74 112 91Z">
+   <animate attributeName="d" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.032;0.084;0.15;0.205;0.235;0.26;0.28;0.293;0.307;0.32;0.333;0.345;0.36;0.375;0.39;0.41;0.435;0.47;0.505;0.543;0.575;0.6;0.618;0.63;0.66;0.69;0.76;0.85;1" values="M112 50Q132 32 162 34L175 77Q140 74 112 91Z;M112 50Q131.8 32.18 161.51 34.16L174.38 77.14Q139.73 74.17 112 91Z;M112 50Q130.58 33.28 158.45 35.14L170.53 77.99Q138.01 75.21 112 91Z;M112 50Q126.92 36.57 149.31 38.06L159.01 80.55Q132.89 78.31 112 91Z;M112 50Q121.65 41.32 136.12 42.28L142.39 84.25Q125.51 82.8 112 91Z;M112 50Q117.94 44.65 126.86 45.24L130.72 86.84Q120.32 85.95 112 91Z;M112 50Q114.51 47.74 118.29 47.99L119.92 89.24Q115.52 88.86 112 91Z;M112 50Q111.62 49.66 111.06 49.7L110.81 90.74Q111.47 90.68 112 91Z;M112 50Q109.71 47.94 106.27 48.17L104.77 89.39Q108.79 89.05 112 91Z;M112 50Q107.64 46.07 101.09 46.51L98.26 87.95Q105.89 87.29 112 91Z;M112 50Q105.73 44.36 96.34 44.99L92.26 86.61Q103.23 85.67 112 91Z;M112 50Q103.87 42.68 91.67 43.5L86.39 85.31Q100.62 84.09 112 91Z;M112 50Q102.2 41.18 87.5 42.16L81.13 84.14Q98.28 82.67 112 91Z;M112 50Q100.21 39.39 82.52 40.57L74.85 82.75Q95.49 80.98 112 91Z;M112 50Q98.34 37.71 77.86 39.08L68.99 81.44Q92.88 79.39 112 91Z;M112 50Q96.64 36.17 73.59 37.71L63.61 80.25Q90.49 77.94 112 91Z;M112 50Q94.63 34.37 68.58 36.11L57.29 78.84Q87.69 76.24 112 91Z;M112 50Q92.61 32.55 63.53 34.49L50.92 77.43Q84.86 74.52 112 91Z;M112 50Q90.72 32 58.79 34L44.95 77Q82.2 74 112 91Z;M112 50Q89.84 32 56.6 34L42.2 77Q80.98 74 112 91Z;M112 50Q89.82 32 56.54 34L42.12 77Q80.94 74 112 91Z;M112 50Q90.28 32 57.7 34L43.58 77Q81.59 74 112 91Z;M112 50Q90.78 32 58.96 34L45.17 77Q82.3 74 112 91Z;M112 50Q91.16 32 59.89 34L46.34 77Q82.82 74 112 91Z;M112 50Q91.39 32 60.47 34L47.07 77Q83.14 74 112 91Z;M112 50Q91.83 32 61.58 34L48.48 77Q83.77 74 112 91Z;M112 50Q92 32 62 34L49 77Q84 74 112 91Z;M112 50Q92 32 62 34L49 77Q84 74 112 91Z;M112 50Q92 32 62 34L49 77Q84 74 112 91Z;M112 50Q92 32 62 34L49 77Q84 74 112 91Z"/>
+   <animate attributeName="opacity" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.12;0.24;0.34;0.5;0.57;0.69;1" values="0;0.31;0.25;0.15;0.27;0.34;0;0"/>
+  </path></g>
+  <path fill="url(#curlFront)" stroke="#fcffe9" stroke-width=".62" d="M112 50C128.67 38 145.33 32.67 162 34C166.33 48.33 170.67 62.67 175 77C154 75 133 79.67 112 91C112 77.33 112 63.67 112 50Z">
+   <animate attributeName="d" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.032;0.084;0.15;0.205;0.235;0.26;0.28;0.293;0.307;0.32;0.333;0.345;0.36;0.375;0.39;0.41;0.435;0.47;0.505;0.543;0.575;0.6;0.618;0.63;0.66;0.69;0.76;0.85;1" values="M112 50C128.67 38 145.33 32.67 162 34C166.33 48.33 170.67 62.67 175 77C154 75 133 79.67 112 91C112 77.33 112 63.67 112 50Z;M112 50C128.67 38.11 145.33 32.6 161.99 33.46C166.35 47.68 170.62 61.92 174.99 76.21C154 74.81 133 79.74 112 91C112 77.33 112 63.67 112 50Z;M112 50C128.65 38.73 145.24 32.21 161.53 30.48C166.01 44.07 169.88 57.8 174.4 71.86C153.89 73.78 132.98 80.17 112 91C112 77.33 112 63.67 112 50Z;M112 50C128.53 40 144.49 31.09 157.92 23.92C162.46 36.1 165.22 48.69 169.87 62.25C152.94 71.13 132.83 80.99 112 91C112 77.33 112 63.67 112 50Z;M112 50C128.16 40.9 142.39 29.15 150.13 17.69C154.36 28.48 155.63 39.96 160.04 53.04C150.29 67.43 132.37 81.33 112 91C112 77.33 112 63.67 112 50Z;M112 50C127.73 41.03 140.18 27.54 143.77 14.69C147.65 24.78 147.94 35.7 152.04 48.56C147.51 64.74 131.82 81.07 112 91C112 77.33 112 63.67 112 50Z;M112 50C127.1 40.84 137.48 26.03 137.48 12.78C140.94 22.4 140.4 32.94 144.11 45.64C144.11 62.34 131.03 80.51 112 91C112 77.33 112 63.67 112 50Z;M112 50C124.41 41.76 132.55 28.99 132.55 17.17C135.19 27.48 135.09 38.41 137.9 50.81C137.9 65.64 127.64 81.35 112 91C112 77.33 112 63.67 112 50Z;M112 50C122.82 42.21 129.7 30.65 129.7 19.77C131.89 30.44 131.98 41.6 134.3 53.89C134.3 67.51 125.63 81.76 112 91C112 77.33 112 63.67 112 50Z;M112 50C121.21 42.63 126.87 32.26 126.87 22.38C128.64 33.4 128.85 44.78 130.73 57.01C130.73 69.35 123.6 82.16 112 91C112 77.33 112 63.67 112 50Z;M112 50C119.79 42.99 124.42 33.64 124.42 24.68C125.86 35.99 126.14 47.57 127.65 59.78C127.65 70.97 121.81 82.53 112 91C112 77.33 112 63.67 112 50Z;M112 50C118.43 43.35 122.14 34.98 122.14 26.91C123.28 38.49 123.58 50.27 124.78 62.5C124.78 72.57 120.11 82.92 112 91C112 77.33 112 63.67 112 50Z;M112 50C117.24 43.73 120.18 36.22 120.18 28.96C121.07 40.79 121.37 52.75 122.3 65.04C122.3 74.08 118.6 83.35 112 91C112 77.33 112 63.67 112 50Z;M112 50C115.84 44.29 117.92 37.86 117.92 31.62C118.55 43.74 118.81 55.95 119.46 68.35C119.46 76.1 116.84 84.03 112 91C112 77.33 112 63.67 112 50Z;M112 50C114.57 45.02 115.93 39.69 115.93 34.5C116.33 46.92 116.53 59.38 116.95 71.95C116.95 78.37 115.24 84.92 112 91C112 77.33 112 63.67 112 50Z;M112 50C113.48 45.97 114.24 41.82 114.24 37.76C114.47 50.48 114.6 63.22 114.83 76.01C114.83 81 113.87 86.09 112 91C112 77.33 112 63.67 112 50Z;M112 50C112.42 47.65 112.63 45.31 112.63 43C112.69 56.16 112.74 69.32 112.8 82.49C112.8 85.31 112.53 88.16 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z;M112 50C112 50 112 50 112 50C112 63.67 112 77.33 112 91C112 91 112 91 112 91C112 77.33 112 63.67 112 50Z"/>
+   <animate attributeName="opacity" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.435;0.46;1" values="1;1;0;0"/>
+  </path>
+  <path fill="url(#curlBack)" stroke="#fcffe9" stroke-width=".62" d="M162 34C162 34 162 34 162 34C166.33 48.33 170.67 62.67 175 77C175 77 175 77 175 77C170.67 62.67 166.33 48.33 162 34Z">
+   <animate attributeName="d" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.032;0.084;0.15;0.205;0.235;0.26;0.28;0.293;0.307;0.32;0.333;0.345;0.36;0.375;0.39;0.41;0.435;0.47;0.505;0.543;0.575;0.6;0.618;0.63;0.66;0.69;0.76;0.85;1" values="M162 34C162 34 162 34 162 34C166.33 48.33 170.67 62.67 175 77C175 77 175 77 175 77C170.67 62.67 166.33 48.33 162 34Z;M161.99 33.46C161.99 33.46 161.99 33.46 161.99 33.46C166.35 47.68 170.62 61.92 174.99 76.21C174.99 76.21 174.99 76.21 174.99 76.21C170.62 61.92 166.35 47.68 161.99 33.46Z;M161.53 30.48C161.53 30.48 161.53 30.48 161.53 30.48C166.01 44.07 169.88 57.8 174.4 71.86C174.4 71.86 174.4 71.86 174.4 71.86C169.88 57.8 166.01 44.07 161.53 30.48Z;M157.92 23.92C157.92 23.92 157.92 23.92 157.92 23.92C162.46 36.1 165.22 48.69 169.87 62.25C169.87 62.25 169.87 62.25 169.87 62.25C165.22 48.69 162.46 36.1 157.92 23.92Z;M150.13 17.69C150.13 17.69 150.13 17.69 150.13 17.69C154.36 28.48 155.63 39.96 160.04 53.04C160.04 53.04 160.04 53.04 160.04 53.04C155.63 39.96 154.36 28.48 150.13 17.69Z;M143.77 14.69C143.77 14.69 143.77 14.69 143.77 14.69C147.65 24.78 147.94 35.7 152.04 48.56C152.04 48.56 152.04 48.56 152.04 48.56C147.94 35.7 147.65 24.78 143.77 14.69Z;M137.48 12.78C137.48 12.73 137.48 12.69 137.48 12.64C140.95 22.23 140.38 32.75 144.11 45.45C144.11 45.51 144.11 45.58 144.11 45.64C140.4 32.94 140.94 22.4 137.48 12.78Z;M132.55 17.17C132.55 15.19 132.34 13.24 131.92 11.35C135 20.61 133.74 30.87 137.1 43.49C137.63 45.87 137.9 48.33 137.9 50.81C135.09 38.41 135.19 27.48 132.55 17.17Z;M129.7 19.77C129.7 16.63 129.16 13.57 128.11 10.69C130.92 19.79 129.22 29.91 132.3 42.48C133.63 46.11 134.3 49.96 134.3 53.89C131.98 41.6 131.89 30.44 129.7 19.77Z;M126.87 22.38C126.87 18.08 125.84 13.89 123.88 10.15C126.36 19.1 124.2 29.11 126.97 41.64C129.44 46.37 130.73 51.63 130.73 57.01C128.85 44.78 128.64 33.4 126.87 22.38Z;M124.42 24.68C124.42 19.35 122.84 14.18 119.86 9.8C122.02 18.65 119.45 28.59 121.9 41.09C125.66 46.64 127.65 53.12 127.65 59.78C126.14 47.57 125.86 35.99 124.42 24.68Z;M122.14 26.91C122.14 20.58 119.9 14.47 115.79 9.59C117.61 18.39 114.65 28.28 116.77 40.77C121.95 46.94 124.78 54.61 124.78 62.5C123.58 50.27 123.28 38.49 122.14 26.91Z;M120.18 28.96C120.18 21.7 117.24 14.73 112 9.53C113.5 18.31 110.2 28.19 112 40.68C118.6 47.25 122.3 56 122.3 65.04C121.37 52.75 121.07 40.79 120.18 28.96Z;M117.92 31.62C117.92 23.16 114.01 15.1 107.27 9.62C108.35 18.43 104.66 28.34 106.04 40.83C114.53 47.74 119.46 57.83 119.46 68.35C118.81 55.95 118.55 43.74 117.92 31.62Z;M115.93 34.5C115.93 24.72 110.91 15.52 102.59 9.92C103.24 18.8 99.19 28.77 100.14 41.28C110.63 48.35 116.95 59.84 116.95 71.95C116.53 59.38 116.33 46.92 115.93 34.5Z;M114.24 37.76C114.24 26.46 107.99 16.02 97.99 10.4C98.21 19.42 93.84 29.48 94.35 42.03C106.95 49.11 114.83 62.12 114.83 76.01C114.6 63.22 114.47 50.48 114.24 37.76Z;M112.63 43C112.63 29.23 104.49 16.86 92.08 11.35C91.71 20.61 87 30.87 86.9 43.49C102.54 50.41 112.8 65.72 112.8 82.49C112.74 69.32 112.69 56.16 112.63 43Z;M112 50C111.34 32.66 100.49 18.04 85.2 13.01C84.11 22.69 79.07 33.28 78.23 46.02C97.5 52.3 111.17 70.2 112 91C112 77.33 112 63.67 112 50Z;M112 50C106.28 32.07 92.85 19.45 76.87 16.13C74.85 26.56 69.55 37.75 67.74 50.71C87.87 54.8 104.79 69.91 112 91C112 77.33 112 63.67 112 50Z;M112 50C101.84 32.49 86.79 21.84 70.45 19.91C67.64 31.2 62.3 43.08 59.65 56.33C80.24 58.62 99.2 70.95 112 91C112 77.33 112 63.67 112 50Z;M112 50C98.35 33.78 82.33 25 65.79 24.26C62.33 36.51 57.14 49.16 53.78 62.75C74.62 63.47 94.8 73.14 112 91C112 77.33 112 63.67 112 50Z;M112 50C96.58 35.13 80.17 27.64 63.55 27.68C59.69 40.68 54.73 53.92 50.95 67.77C71.89 67.47 92.57 75.28 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.83 36.15 79.26 29.46 62.62 29.99C58.55 43.47 53.79 57.12 49.78 71.14C70.75 70.21 91.63 76.84 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.55 36.78 78.92 30.57 62.26 31.38C58.1 45.15 53.47 59.04 49.33 73.17C70.32 71.86 91.27 77.81 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.44 37.14 78.79 31.19 62.13 32.15C57.91 46.09 53.37 60.11 49.16 74.3C70.16 72.79 91.13 78.36 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.34 37.78 78.68 32.28 62.01 33.52C57.7 47.76 53.31 62.01 49.01 76.3C70.01 74.43 91.01 79.33 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.33 38 78.67 32.67 62 34C57.67 48.33 53.33 62.67 49 77C70 75 91 79.67 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.33 38 78.67 32.67 62 34C57.67 48.33 53.33 62.67 49 77C70 75 91 79.67 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.33 38 78.67 32.67 62 34C57.67 48.33 53.33 62.67 49 77C70 75 91 79.67 112 91C112 77.33 112 63.67 112 50Z;M112 50C95.33 38 78.67 32.67 62 34C57.67 48.33 53.33 62.67 49 77C70 75 91 79.67 112 91C112 77.33 112 63.67 112 50Z"/>
+   <animate attributeName="opacity" dur="2.55s" begin="0s" repeatCount="indefinite" keyTimes="0;0.236;0.26;1" values="0;0;1;1"/>
+  </path>
+ </g>
+</svg>
+</span>
+  <span class="action" aria-hidden="true">进入解读 @arrow</span>
+  <span class="policyOpen" aria-hidden="true">@diagonal</span>
+ </button>
+
+ <button type="button" id="suiLaunch" aria-controls="suiPanel" aria-expanded="false" aria-label="与小穗对话">
+  <span id="suiStage" aria-hidden="true"></span>
+  <span class="suiTalkPill">@suiwave <span>和小穗聊聊</span></span>
+ </button>
+</div>
+<section id="suiPanel" aria-labelledby="suiName" hidden>
+ <div class="suiHead">
+  <span class="suiFace" aria-hidden="true"><img src="data:image/png;base64,__FACE__" alt=""></span>
+  <div class="suiCaption"><h2 id="suiName">小穗</h2><span>智慧食堂助手</span></div>
+  <button type="button" class="icon" id="suiSound" title="关闭朗读" aria-label="关闭朗读" aria-pressed="true">@suiloud</button>
+  <button type="button" class="icon" id="suiClose" title="收起对话" aria-label="收起对话">@close</button>
+ </div>
+ <div id="suiMessages" role="log" aria-label="对话记录" aria-live="polite" aria-relevant="additions"></div>
+ <div class="suiFoot">
+  <div id="suiSuggestions" aria-label="试着问小穗">
+   <button type="button">今天吃什么？</button><button type="button">怎么识别餐盘？</button><button type="button">带我逛逛</button>
+  </div>
+  <div class="suiBar">
+   <span class="suiSignal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+   <span id="suiNotice" role="status"></span>
+   <button type="button" id="suiLive" aria-pressed="false">@suiheadset <span>连续对话</span></button>
+  </div>
+  <form id="suiForm">
+   <button class="icon" type="button" id="suiMic" title="点击说话，停顿后发送" aria-label="点击说话" aria-pressed="false">@suimic</button>
+   <textarea id="suiInput" placeholder="问问小穗…" aria-label="给小穗发消息" maxlength="240" rows="1" enterkeyhint="send"></textarea>
+   <button class="icon" type="submit" id="suiSend" aria-label="发送" title="发送" disabled>@suisend</button>
+  </form>
+ </div>
+</section>
+</main>
+<main id="tray" hidden>
+ <div class="workHeader">
+  <div class="workTitle"><a class="backLink" id="returnHome" href="#home" aria-label="返回首页" title="返回首页">@left<span>首页</span></a><i></i><span class="symbol">@scan</span><h1>餐盘识别</h1><button class="icon info" id="help" aria-label="模型说明" title="模型说明">@info</button></div>
+  <div class="sourceActions">
+   <button class="outline" id="upload">@upload 上传图片</button>
+   <button class="outline" id="camera">@video 树莓派相机</button>
+   <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+  </div>
+ </div>
+ <div class="workspace">
+  <section class="panel input" id="input">
+   <div class="inputHead">
+    <h2>餐盘图像</h2>
+    <div class="seg" id="modes" role="group" aria-label="图像显示模式">
+     <button data-mode="raw">原图</button><button data-mode="mask">U-Net 分割</button><button data-mode="boxes">YOLO 识别</button><button data-mode="both" aria-pressed="true">叠加</button>
+    </div>
+   </div>
+   <div id="preview" title="可拖入餐盘图片">
+    <canvas id="frame" role="img" aria-label="餐盘及食物标注"></canvas>
+    <div id="wait" hidden><div class="pulse">@scan</div><span>正在识别</span></div>
+    <div id="dragHint" hidden>@upload 放入餐盘图片</div>
+   </div>
+   <div id="inputFoot">
+    <div class="samples" role="group" aria-label="切换示例餐盘"><span>示例餐盘</span><button aria-label="示例餐盘一" data-sample="0"><img alt="" id="first"></button><button aria-label="示例餐盘二" data-sample="1"><img alt="" src="__SAMPLE2__"></button><button aria-label="示例餐盘三" data-sample="2"><img alt="" src="__SAMPLE3__"></button></div>
+    <div id="srcName"></div>
+   </div>
+  </section>
+  <aside class="panel results">
+   <div class="resultsHead"><h2>识别结果</h2><div class="state" id="state" role="status"><i></i><span>准备中</span></div></div>
+   <div id="numbers">
+    <div><div class="caption">食物区域占比</div><strong id="percent">—</strong><small>%</small></div>
+    <div><div class="caption">食物类别</div><strong id="classes">—</strong><small>种</small></div>
+   </div>
+   <div class="meterNote">占比按整张图片的像素面积计算</div>
+   <div class="listHead"><h3>剩余食物</h3><span>检测置信度</span></div>
+   <div id="foods"></div>
+   <div class="resultActions">
+    <button class="action" id="trayToLive" disabled>@scale <span>录重并同步</span></button>
+    <button class="icon outline" id="analyze" title="重新识别" aria-label="重新识别">@refresh</button>
+    <button class="outline" id="download" aria-label="导出标注图" title="导出标注图" disabled>@download <span>标注图</span></button>
+    <button class="icon outline" id="json" title="导出识别数据 JSON" aria-label="导出识别数据 JSON" disabled>@note</button>
+   </div>
+  </aside>
+ </div>
+ <div class="metaFoot"><span>@layers 轻量模型 · 本地推理</span><span id="latency"></span><span class="notice">模型基于合成餐盘训练，实际菜品可能误判</span></div>
+</main>
+<main id="tour" hidden><div id="tourLoading">@cube 正在打开三维漫游…</div><button id="tourBack" class="outline">@left 返回首页</button></main>
+<dialog id="insightDlg" aria-labelledby="ixTitle">
+ <header class="ixHd">
+  <h2 id="ixTitle">@analytics 数据分析</h2>
+  <div class="ixSources" role="group" aria-label="数据来源"><button type="button" data-src="demo" aria-pressed="true">模拟数据</button><button type="button" data-src="live" aria-pressed="false"><i></i>实时数据</button></div>
+  <button type="button" class="ixBtn" id="ixSetup" title="连接数据接口或录入现场称重" aria-label="数据接入">@sliders<span>数据接入</span></button>
+  <button type="button" id="ixClose" aria-label="关闭面板" class="icon" data-close autofocus>@close</button>
+ </header>
+ <div class="ixScroll">
+  <div id="ixLiveNote" hidden></div>
+  <div id="syncStatus" hidden></div><div id="ixBar">
+   <nav class="ixTabs" aria-label="分析视图">
+    <button data-tab="overview">总览</button><button data-tab="sample">餐次与样本</button><button data-tab="pilot">试供复盘</button><button data-tab="method">核算依据</button>
+   </nav>
+   <div id="ixFilters">
+    <label>@calendar<select aria-label="日期范围" id="ixRange"><option value="7">近 7 天</option><option value="1">最近一天</option><option value="all">全部日期</option></select>@down</label>
+    <label><select aria-label="餐次" id="ixMeal"><option value="">全部餐次</option><option>早餐</option><option>午餐</option><option>晚餐</option></select>@down</label>
+    <label><select aria-label="供餐窗口" id="ixStation"></select>@down</label>
+   </div>
+  </div>
+  <div id="ixMain"></div>
+  <footer class="ixFt">
+   <span id="ixStamp"></span><button type="button" data-act="export" class="ixLink" title="导出本次筛选的样本和销量">@download 导出记录</button>
+   <button type="button" class="ixBtn" id="ixNext">@scan <span>下一盘</span></button>
+   <button type="button" class="ixBtn" id="ixAdmin">@basket <span>次日采购</span></button>
+   <button type="button" id="ixSwap" class="ixGold"></button>
+  </footer>
+ </div>
+</dialog>
+<dialog id="weighDlg" aria-labelledby="weighTitle">
+ <form id="weighForm" novalidate autocomplete="off">
+  <header class="twHead">
+   <h2 id="weighTitle">@scale 核对餐盘与重量</h2>
+   <span id="weighSource"></span>
+   <button type="button" class="icon" id="weighClose" autofocus aria-label="关闭称重窗口">@close</button>
+  </header>
+  <div id="weighBody">
+   <div class="twProfile">
+    <canvas id="weighPhoto" width="360" height="240" aria-label="本次餐盘图像"></canvas>
+    <div class="twContext">
+     <label>用餐日期<input type="date" id="weighDate" name="date" required></label>
+     <label>餐次<select name="meal" id="weighMeal" required><option>早餐</option><option>午餐</option><option>晚餐</option></select></label>
+     <label>窗口<input type="text" name="window" id="weighWindow" required placeholder="如一号窗口" maxlength="48"></label>
+     <p id="weighHint"></p>
+    </div>
+   </div>
+   <div class="twControls"><h3>分菜称重</h3>
+    <label class="twCheck"><input type="checkbox" id="weighClean">确认为光盘或仅剩不可食部分</label>
+   </div>
+   <div id="weighEditor">
+    <div class="twLabels twRow"><span>识别类别 · 置信度</span><span>确认菜名</span><span>食物主类</span><span>剩余净重</span></div>
+    <div id="weighRows"></div>
+    <button type="button" id="weighAdd">@plus 补录菜品</button>
+    <details id="weighBatch">
+     <summary>@cloche 补录同批供餐数据 <small>选填</small>@down</summary>
+     <p>按同一天、餐次、窗口和菜名填写累计值，单位为千克。样本取餐量需包含本盘，已录过的菜可更新原值。整行留空则跳过。</p>
+     <div id="weighSales"></div>
+    </details>
+   </div>
+   <div id="weighNoWaste" hidden>@cleanplate <span>本盘记为有效光盘，剩余食物净重为 0 克。</span></div>
+  </div>
+  <footer class="twFoot">
+   <p id="weighError" role="alert" hidden></p>
+   <div class="twTotal">剩余合计 <strong id="weighGrams" aria-live="polite">—</strong><span>克</span><small id="weighProgress"></small></div>
+   <button class="action" id="weighSubmit" type="submit"><span>同步实时数据并查看分析</span>@arrow</button>
+  </footer>
+ </form>
+</dialog>
+<dialog id="opDlg" aria-labelledby="opHeading"></dialog>
+<dialog id="policyDlg" aria-labelledby="policyTitle">
+ <div class="dlgTop">
+  <h2 id="policyTitle">@book 政策及相关文献解读</h2>
+  <span class="readingHint">点击带 @diagonal 的标题查看原文</span>
+  <button class="icon" type="button" data-close aria-label="关闭解读" title="关闭（Esc）" autofocus>@close</button>
+ </div>
+ <div id="policyBody" tabindex="0" role="region" aria-labelledby="policyTitle">
+  <section class="readingColumn docColumn" aria-labelledby="docHeading">
+   <div class="columnTop">@institution<h3 id="docHeading">政策</h3><i aria-hidden="true">01</i></div>
+   <div class="entries">
+    <article>
+     <div class="citeLine">全国人大常委会<span>2021</span></div>
+     <a class="sourceTitle" href="https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_5f92392ecaa14e048bd9a673715c20ca.html" target="_blank" rel="noopener noreferrer" title="中华人民共和国反食品浪费法（在新标签页打开原文）"><span>中华人民共和国反食品浪费法</span>@diagonal</a>
+     <p>第八、九条要求食堂按人数备餐。学校食堂还应提供多种分量和口味，定期听取师生意见。</p>
+    </article>
+    <article>
+     <div class="citeLine">中共中央办公厅、国务院办公厅<span>2024</span></div>
+     <a class="sourceTitle" href="https://www.mee.gov.cn/zcwj/zyygwj/202411/t20241126_1096798.shtml" target="_blank" rel="noopener noreferrer" title="粮食节约和反食品浪费行动方案（在新标签页打开原文）"><span>粮食节约和反食品浪费行动方案</span>@diagonal</a>
+     <p>方案提出，到 2027 年底，学校食堂等场所的人均每餐食品浪费量要明显下降。</p>
+    </article>
+    <article>
+     <div class="citeLine">教育部办公厅<span>2020</span></div>
+     <a class="sourceTitle" href="https://hudong.moe.gov.cn/srcsite/A03/s7050/202009/t20200915_488025.html" target="_blank" rel="noopener noreferrer" title="教育系统“制止餐饮浪费 培养节约习惯”行动方案（在新标签页打开原文）"><span>教育系统“制止餐饮浪费<br>培养节约习惯”行动方案</span>@diagonal</a>
+     <p>鼓励学校用物联网和人工智能管理食堂，持续监测泔水量，根据师生反馈调整菜品。</p>
+    </article>
+   </div>
+  </section>
+  <section class="readingColumn researchColumn" aria-labelledby="researchHeading">
+   <div class="columnTop">@research<h3 id="researchHeading">调研报告和相关文献</h3><i aria-hidden="true">02</i></div>
+   <div class="entries">
+    <article>
+     <div class="citeLine">中国农业大学 · 北京四所高校调研<span>2024</span></div>
+     <a class="sourceTitle" href="https://agfep.cau.edu.cn/art/2024/12/13/art_39035_1048826.html" target="_blank" rel="noopener noreferrer" title="北京市高校食堂食物浪费现状及转型策略（在新标签页打开原文）"><span><span class="phrase">北京市高校食堂</span><span class="phrase">食物浪费现状及转型策略</span></span>@diagonal</a>
+     <figure class="plateFigure" aria-label="北京四所高校的学生人均每餐剩下 74.83 克可食用食物，各品类重量占比如下">
+      <div class="plateCircle">
+       <svg aria-hidden="true" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" pathLength="100" stroke="var(--veg)" stroke-dasharray="43.2 56.8" />
+        <circle cx="50" cy="50" r="44" pathLength="100" stroke="var(--grain)" stroke-dasharray="38.2 61.8" stroke-dashoffset="-44" />
+        <circle cx="50" cy="50" r="44" pathLength="100" stroke="var(--rest)" stroke-dasharray="16.2 83.8" stroke-dashoffset="-83" />
+       </svg>
+       <span>人均每餐</span><strong>74.83<small> 克</small></strong><span>可食用剩余</span>
+      </div>
+      <figcaption>
+       <strong>各类食物重量占比</strong>
+       <span style="--key:var(--veg)">蔬菜<b>44%</b></span>
+       <span style="--key:var(--grain)">主食<b>39%</b></span>
+       <span style="--key:var(--rest)">其他<b>17%</b></span>
+      </figcaption>
+     </figure>
+    </article>
+    <article>
+     <div class="citeLine">钱龙等 ·《资源科学》<span>2019</span></div>
+     <a class="sourceTitle" href="https://www.resci.cn/CN/abstract/article/1007-7588/46549" target="_blank" rel="noopener noreferrer" title="高校食堂食物浪费的影响因素（在新标签页打开原文）"><span>高校食堂食物浪费的影响因素</span>@diagonal</a>
+     <p>对 29 所高校的调查发现，购餐分量越大、对口味越不满意，学生往往剩得越多。</p>
+    </article>
+    <article>
+     <div class="citeLine">张丹、吴良 ·《自然资源学报》<span>2022</span></div>
+     <a class="sourceTitle" href="https://www.jnr.ac.cn/CN/abstract/article/1000-3037/52671" target="_blank" rel="noopener noreferrer" title="基于图像法的食品浪费监测和调查方法——以北京典型食堂为例（在新标签页打开原文）"><span><span class="phrase">基于图像法的</span><span class="phrase">食品浪费监测和调查方法</span></span>@diagonal</a>
+     <p>在北京的样本食堂，图像法估算的人均浪费量比称重结果高 4.28%，可用称重核对偏差。</p>
+    </article>
+   </div>
+  </section>
+  <section class="readingColumn needColumn" aria-labelledby="needHeading">
+   <div class="columnTop">@sprout<h3 id="needHeading">必要性分析</h3><i aria-hidden="true">03</i></div>
+   <div class="entries">
+    <article>
+     <div class="citeLine">团队走访</div>
+     <h4>回收高峰，怎样统计剩下的饭菜？</h4>
+     <p>工作人员来不及逐盘登记，混倒后又难以分类。我们计划在清盘前抽样，用「智眼识余」在回收台识别食物类别，称出整盘剩余净重。</p>
+    </article>
+    <article>
+     <div class="citeLine">备餐决策 · 情境演示</div>
+     <h4>卖了 24 公斤西兰花，明天要多备吗？</h4>
+     <p>只看销量，很难知道学生吃了多少。若回收的餐盘里常有西兰花，先问问学生是分量太大，还是口味不合，再决定怎么备餐。</p>
+    </article>
+    <article>
+     <div class="citeLine">效果复查 · 模拟数据</div>
+     <h4>小份米饭真的减少了浪费吗？</h4>
+     <p>试行一周，<strong>整盘剩余量平均减少 7&nbsp;克</strong>，剩米饭的餐盘却更多了。是否省了米饭，还得单独称量剩饭，核对添饭次数和后厨未售量。</p>
+    </article>
+   </div>
+  </section>
+ </div>
+</dialog>
+<dialog id="camDlg" aria-labelledby="camTitle">
+ <div class="dlgTop"><h2 id="camTitle">@video 树莓派相机</h2><button class="icon" data-close aria-label="关闭">@close</button></div>
+ <p class="explain">连接树莓派提供的 HTTP 快照接口。点击“开始预览”后才会请求图像。</p>
+ <label for="snapUrl" class="fieldTitle">快照地址</label>
+ <input id="snapUrl" inputmode="url" type="url" placeholder="http://raspberrypi.local:8080/snapshot.jpg" maxlength="2048" autocomplete="off" autocorrect="off" spellcheck="false">
+ <div class="checkLine"><label><input type="checkbox" id="remember"> 在此浏览器记住地址</label><button id="forget">清除地址</button></div>
+ <div id="camView"><img id="snapPreview" hidden alt="树莓派相机预览"><div id="camIdle">@video<span>等待连接</span></div></div>
+ <div id="camMsg" aria-live="polite">支持 JPEG、PNG、WebP，预览约每秒刷新一次。</div>
+ <div class="camActions"><button class="outline" id="startCam">@video 开始预览</button><button class="action" id="take" disabled>@cam 采集并识别</button></div>
+ <details><summary>接口约定与连接说明</summary><p>使用 GET 请求获取单张静态图片，返回 200 与对应的 image/* 类型，单张不超过 16 MB。接口需允许此网页读取图片，浏览器可能会请求本地网络权限。请使用可信的局域网设备和不含密码的地址。</p><p>预览仅在此窗口开启时运行。采集后会停止预览，图像在此浏览器内识别。此版本未在树莓派上部署服务。</p></details>
+</dialog>
+<dialog id="infoDlg" aria-labelledby="infoTitle"><div class="dlgTop"><h2 id="infoTitle">@info 识别说明</h2><button class="icon" data-close aria-label="关闭">@close</button></div>
+ <p>优先使用正上方拍摄、餐盘占据大部分画面的分格餐盘图片。上传图片或采集画面后会自动运行两个模型。</p>
+ <h3>U-Net 分割</h3><p>逐像素标出疑似剩余食物。区域占比是食物像素数除以整幅图像像素数，无法据此推算剩余重量或浪费率。</p>
+ <h3>轻量 YOLO 检测</h3><p>采用自训练的 YOLO 风格单阶段检测器，用检测框标出米饭、蔬菜、肉类和鸡蛋四类食物，显示模型置信度。点选右侧结果可以单独查看某个区域。</p>
+ <h3>适用范围</h3><p>内置模型使用合成餐盘与示例素材训练。光照、反光、混合菜和其他食物都可能导致误判，尚未在真实食堂验证。图片只在本机处理。</p>
+ <p class="credit">餐盘示例由 AI 生成 · 校园画面来自禾里食堂三维模型</p></dialog>
+<div id="toast" role="status" hidden></div>
+__RUNTIME__
+<script id="net1" type="application/octet-stream">__NET1__</script>
+<script id="net2" type="application/octet-stream">__NET2__</script>
+<script>__APP__</script>
+<script id="campusEngine" type="application/octet-stream">__ENGINE__</script>
+<script id="campusSky" type="application/octet-stream">__SKY__</script>
+<script id="campusModel" type="application/octet-stream">__EXTERIOR__</script>
+<script id="roam" type="application/octet-stream">__ROAM__</script>
+</body>
+</html>
