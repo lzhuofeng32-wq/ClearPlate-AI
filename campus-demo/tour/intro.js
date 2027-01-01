@@ -5,8 +5,8 @@ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase='opening',started=false,playing=false,raf,last=-1,rate=3,noticeTimeout,leavingTimeout,movieFault=false;
 const stages=[
  [0,'基座','tray','FOUNDATION','场地与基座','入口铺装与绿地沿基座展开，<br>勾勒出双层食堂的轮廓。',[[22.5,'米面宽'],[14,'米进深']]],
- [42,'一层','ground','FIRST FLOOR','一层自选厅','沿自选菜台向右，在识别台结算，<br>餐后到楼梯旁归还餐盘。',[[56,'个餐位'],[2,'台识别设备']]],
- [156,'二层','upper','SECOND FLOOR','二层风味厅','圆桌和卡座围绕风味档口布置，<br>向外延伸至花园露台。',[[64,'室内餐位'],[8,'露台餐位']]],
+ [42,'一层','ground','FIRST FLOOR','一层自选厅','取餐后先识别建档，餐后重新称量。<br>取回餐盘，倒净残食再送入空盘带。',[[56,'个餐位'],[3,'台识别设备']]],
+ [156,'二层','upper','SECOND FLOOR','二层风味厅','风味档口设有餐前识别台，<br>沿右侧通道可到达餐后识别与回收区。',[[64,'室内餐位'],[8,'露台餐位']]],
  [275,'封顶','cap','FACADE & ROOF','幕墙与屋顶','玻璃幕墙与木格栅围合两层餐厅，<br>屋面设有光伏板和空调机组。',[[2,'层'],[128,'个餐位']]],
  [404,'全貌','building','OVERVIEW','建筑全貌','从入口广场到二层露台，<br>沿着餐线，走进校园食堂。',[[2,'层'],[128,'个餐位']]],
  [528]

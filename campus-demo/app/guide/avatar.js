@@ -1,7 +1,7 @@
 ;(()=>{
 'use strict';
 // Xiaosui's original parametric rig, with a deformable smile and a conversational pose controller.
-function createModel(THREE,canvas){
+function createModel(THREE,canvas,worldRig=false){
  const C={skin:'#ffcca9',jade:'#238578',deep:'#125955',mint:'#81d8bb',cream:'#fff2d6',gold:'#efae42',lightgold:'#ffdc82',coral:'#ee7052',
  hair:'#3c252b',lock:'#4d3032',cocoa:'#442931',shine:'#754339',brown:'#572f33',ink:'#311b24'};
 const pi=Math.PI, tau=pi*2, {sin,cos,sqrt,pow,abs,max,min,exp}=Math;
@@ -447,9 +447,11 @@ function makeShow(){
  return {root,clips,hips,neck,sides,mouth,skirt,sparkles,head}
 }
 
- const gl=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
+ const gl=worldRig?null:new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
+ if(gl){
  gl.outputColorSpace=THREE.SRGBColorSpace;
  gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;
+ }
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-4,4,4,-4,.1,80);
  const rig=makeShow(),{root,hips,neck,sides,skirt,head,mouth}=rig;
  scene.add(root);
@@ -522,8 +524,9 @@ function makeShow(){
    }
    mouth.scale.setScalar(1);
    head.userData.talk(.985-.235*say*(.57+.43*sin(t*19))-.31*think+.061*jaw,max(.16,.8+.08*Number(saluting)-.46*listen-.5*think-.63*say+1.04*jaw));
-   gl.render(scene,camera)
+   if(gl)gl.render(scene,camera)
  }
+ if(worldRig)return {root,paint};
  return {fit,paint,dispose:()=>{scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();o.shadow?.dispose()});gl.dispose()}}
 }
 const fallbackFrames=__POSES__;
@@ -561,7 +564,7 @@ async function mount(host){
    item.setAttribute('aria-hidden','true');
    item.style.cssText='display:block;width:100%;height:100%;pointer-events:none;object-fit:contain;user-select:none'
  }
- const setPoster=name=>{if(poster.dataset.pose!==name){poster.dataset.pose=name;poster.src=fallbackFrames[name]}};
+ const setPoster=name=>{if(poster.dataset.pose!==name){poster.dataset.pose=name;poster.src=new URL(fallbackFrames[name],document.baseURI).href}};
  setPoster('still');host.replaceChildren(poster);
  let gl,observer,resizer,raf=0,timer=0,visible=true,gone=false,last=0,loading=true,dirty=true;
  let listen=0,think=0,say=0,jaw=0,start=performance.now();
@@ -632,7 +635,7 @@ async function mount(host){
  start=performance.now();
  wake()
 }
-window.suiAvatar={mount,setLevel,setState,engine,unmount(){mounted?.dispose();mounted=null}};
+window.suiAvatar={voiceLevel:()=>level,poster:k=>new URL(fallbackFrames[k],document.baseURI).href,makeRig:T=>createModel(T,null,true),mount,setLevel,setState,engine,unmount(){mounted?.dispose();mounted=null}};
 })();
 
 ;

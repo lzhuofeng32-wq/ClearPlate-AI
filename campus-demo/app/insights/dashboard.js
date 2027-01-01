@@ -58,6 +58,7 @@ function path(points){
  return out
 }
 function mini(){
+ window.dispatchEvent(new Event('dailyrefresh'));
  const valid=view?.now.count,items=view?.parts||[],adds=items.filter(x=>x.action==='add').length,revision=items.filter(x=>x.action==='adjust'||x.action==='remove').length;
  const label=source==='demo'?'模拟':!live?'待接入':way==='sample'?'演示':way==='http'?(connectionState==='ok'&&!staleData()?'实时':'快照'):way==='file'?'导入':'实测';
  for(const tag of document.querySelectorAll('.miniSource'))tag.textContent=label;
