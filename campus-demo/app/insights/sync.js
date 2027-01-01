@@ -100,7 +100,8 @@ const loadedBook=recheck(true);
 async function saveWeighed(input,viaTray=true,replaceBase=false){
  const {plate,sample}=input;
  const previous=book.records.some(p=>p.plate.id===plate.id);
- if(plate.waste.length>32||A.sum(plate.waste,item=>item.grams)>10000)throw Error('单盘最多录入 32 行，总重量不能超过 10 千克。');
+ // Match the server tolerance for floating-point sums at exactly 10 kg.
+ if(plate.waste.length>32||A.sum(plate.waste,item=>item.grams)>10000+1e-6)throw Error('单盘最多录入 32 行，总重量不能超过 10 千克。');
  const pending=predictBook(book,input);
  combine(pending,sample,replaceBase?null:remote);
  const now=await ledger('put',input);

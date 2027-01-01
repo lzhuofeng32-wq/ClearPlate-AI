@@ -20,10 +20,15 @@ function hint(msg=''){$('Error').hidden=!msg;$('Error').textContent=msg}
 function updateTotal(){
  const inputs=clean.checked?[]:table().map(row=>val(row,'grams'));
  const filled=inputs.filter(el=>el.value!==''&&el.validity.valid);
- const grams=filled.reduce((sum,el)=>sum+Number(el.value),0);
+ // Add in hundredths of a gram, matching the input step at the 10 kg boundary.
+ const grams=filled.reduce((sum,el)=>sum+Math.round(Number(el.value)*100),0)/100;
+ const over=grams>10000||inputs.some(el=>el.validity.rangeOverflow);
+ $('Submit').disabled=busy||over;
+ hint(over?'单盘剩余总重不能超过 10,000 克，请核对各项重量。':'');
  $('Grams').textContent=clean.checked?'0':filled.length?grams.toLocaleString('zh-CN',{maximumFractionDigits:2}):'—';
  $('Progress').textContent=clean.checked?'有效光盘':filled.length===inputs.length?'已填完 '+inputs.length+' 项':'已填 '+filled.length+' / '+inputs.length+' 项';
- $('Editor').hidden=clean.checked;$('NoWaste').hidden=!clean.checked
+ $('Editor').hidden=clean.checked;$('NoWaste').hidden=!clean.checked;
+ return !over
 }
 function entry(item,det){
  const row=document.createElement('div');
@@ -43,7 +48,7 @@ function entry(item,det){
  row.querySelector('button').onclick=()=>{
   if(busy)return;
   if(list.children.length===1){clean.focus();hint('请确认光盘，或保留至少一道菜填写分称重量。');return}
-  row.remove();hint();updateTotal();refreshSales()
+  row.remove();updateTotal();refreshSales()
  };
  list.append(row);
  return row
@@ -130,8 +135,7 @@ function lock(flag){
  $('Submit').querySelector('span').textContent=flag?'正在同步…':ctx?.existing?'更新本盘并查看分析':'同步实时数据并查看分析'
 }
 form.addEventListener('submit',async ev=>{
- ev.preventDefault();if(busy||!ctx)return;
- hint();
+ ev.preventDefault();if(busy||!ctx||!updateTotal())return;
  const payload=read();if(!payload)return;
  lock(true);
  try{
@@ -141,8 +145,7 @@ form.addEventListener('submit',async ev=>{
  finally{lock(false)}
 });
 form.addEventListener('input',ev=>{
- hint();
- if(ev.target===clean||ev.target.name==='grams')updateTotal();
+ updateTotal();
  if(['dish','date','window','meal'].includes(ev.target.name))refreshSales()
 });
 clean.onchange=()=>{updateTotal();refreshSales()};
@@ -155,7 +158,7 @@ batch.ontoggle=()=>{
 $('Add').onclick=()=>{
  if(busy)return;
  if(list.children.length>=16){hint('每盘最多录入 16 道菜。');return}
- const row=entry();updateTotal();hint();
+ const row=entry();updateTotal();
  val(row,'dish').focus({preventScroll:true});row.scrollIntoView({block:'nearest'})
 };
 $('Close').onclick=()=>{if(!busy)dlg.close()};
