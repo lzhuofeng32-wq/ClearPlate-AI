@@ -67,6 +67,9 @@ def scripts():
         for f in sorted((ROOT / "assets/guide").glob("*.webp"))
     }
     source = source.replace("__POSES__", json.dumps(poses))
+    for phase in ("served", "cleared"):
+        name = f"assets/trays/{phase}.jpg"
+        source = source.replace(f"'{name}'", "'" + jpg(name) + "'")
     if "</script" in source.lower():
         raise ValueError("Unescaped script terminator")
     return source

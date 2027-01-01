@@ -14,3 +14,10 @@ ops/weigh.js
 ops/procure.js
 ops/admin.js
 camera.js
+insights/daily.js
+core.js
+floor.js
+report.js
+walk.js
+capture.js
+stations.js

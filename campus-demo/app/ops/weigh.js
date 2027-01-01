@@ -132,7 +132,7 @@ function read(){
 function lock(flag){
  busy=flag;
  $('Close').disabled=$('Submit').disabled=body.inert=flag;
- $('Submit').querySelector('span').textContent=flag?'正在同步…':ctx?.existing?'更新本盘并查看分析':'同步实时数据并查看分析'
+ $('Submit').querySelector('span').textContent=flag?'正在同步…':ctx?.paired!=null?'确认分称并同步':ctx?.existing?'更新本盘并查看分析':'同步实时数据并查看分析'
 }
 form.addEventListener('submit',async ev=>{
  ev.preventDefault();if(busy||!ctx||!updateTotal())return;
@@ -176,7 +176,7 @@ window.showTrayWeigh=options=>{
  $('Date').value=meta.date||window.PlateAnalytics.dayOf(new Date());
  $('Meal').value=meta.meal||'午餐';
  $('Window').value=meta.window||'一号窗口';
- clean.checked=!!existing&&!existing.waste.length;
+ clean.checked=ctx.paired===0||!!existing&&!existing.waste.length;
  const photo=$('Photo'),g=photo.getContext('2d');
  g.clearRect(0,0,photo.width,photo.height);
  photo.hidden=!image;
@@ -190,7 +190,7 @@ window.showTrayWeigh=options=>{
  $('Source').textContent=sample?'演示盘':existing?'修改本盘':'现场录入';
  $('Source').classList.toggle('twDemo',!!sample);
  const note=sample?'示例菜名可修改，数据将标为演示。':detections.length?'请核对识别结果并填写实际菜名。':'未识别到可靠类别，请手动补录或确认光盘。';
- $('Hint').textContent=note+(existing?' 保存后将更新原记录。':' 请手填可食用剩余净重。');
+ $('Hint').textContent=ctx.paired!=null?'双拍 · 本盘餐余 '+ctx.paired+' g。'+(ctx.paired?'请按分称填写各菜克数，合计须与餐余相同。':'请核对光盘。'):note+(existing?' 保存后将更新原记录。':' 请手填可食用剩余净重。');
  if(existing?.waste.length){
   const pool=detections.slice();
   for(const item of existing.waste){

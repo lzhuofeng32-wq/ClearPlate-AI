@@ -32,14 +32,18 @@ async function showTour(){
    if(!binary.length)throw Error('empty');
    const decoded=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
    if(seq!==roamSeq)return;
-   roamURL=URL.createObjectURL(new Blob([decoded],{type:'text/html;charset=utf-8'}));el('roam').remove()
+   roamURL=location.protocol==='file:'?{markup:await decoded.text()}:URL.createObjectURL(new Blob([decoded],{type:'text/html;charset=utf-8'}));el('roam').remove()
   }
   const frame=roamFrame=document.createElement('iframe');
-  frame.allowFullscreen=true;frame.title='禾里智慧食堂 · 三维漫游';frame.src=roamURL;
-  frame.onload=()=>{if(seq===roamSeq)el('tourBack').hidden=true};el('tour').append(frame)
+  frame.allowFullscreen=true;frame.title='禾里智慧食堂 · 三维漫游';if(typeof roamURL==='string')frame.src=roamURL;
+  frame.onload=()=>{if(seq===roamSeq){el('tourBack').hidden=true;if(frame.contentDocument)window.stationTour?.(frame.contentWindow)}};el('tour').append(frame)
+  if(typeof roamURL!=='string'){
+   const doc=frame.contentDocument;
+   doc.open();doc.write(roamURL.markup);doc.close()
+  }
  }catch(err){el('tourLoading').textContent='无法打开漫游，请使用支持 WebGL 的新版浏览器。'}
 }
-function leaveTour(){roamSeq++;roamFrame?.remove();roamFrame=null}
+function leaveTour(){window.stationTour?.(null);roamSeq++;roamFrame?.remove();roamFrame=null}
 on('tourBack',()=>location.hash='home');
 window.addEventListener('message',e=>{if(roamFrame&&e.source===roamFrame.contentWindow&&e.data==='HELI_HOME')location.hash='home'});
 function navigate(){

@@ -86,12 +86,13 @@ function setGuide(s,immediate=false){
  liveFrame(true)
 }
 function fBounds(){
- const h=innerHeight,full=body.classList.contains('clean'),top=full?0:Math.max(0,$('#switcher').getBoundingClientRect().bottom)+8;
+ const h=innerHeight,full=body.classList.contains('clean'),top=full?0:Math.max(0,$('#zoneNav').getBoundingClientRect().bottom)+8;
  const bottom=full?h:$('#journey').getBoundingClientRect().top-7;
  return [top,Math.max(h*.30,bottom-top)]
 }
 let safeH=1,observerScale=1;
 function flowProjection(){
+ if(lesson?.active){setCameraBounds();return}
  const w=innerWidth,h=innerHeight,[top,H]=fBounds();
  safeH=H/h;observerScale=Math.max(1,Math.min(1.69,1.05*h/w));
  cam.aspect=w/h;cam.fov=36;cam.setViewOffset(w,h,0,h*.5-top-H*.5,w,h);cam.updateProjectionMatrix();
@@ -115,6 +116,9 @@ function updateCamera(){
   focus.x+=x*f;focus.z+=z*f;focus.y+=(h-1.025)*f;
   offset.lerp(V(...o),f)
  }
+ const seated=W(36.62,38.73,44.82,46.99);
+ focus.lerp(V(studentP.x-.026,1.017,-studentP.y+.363),seated);
+ offset.lerp(V(-1.38,.678,1.19),seated);
  offset.multiplyScalar(observerScale*Math.max(1,.738/safeH));
  const f=guide==='plan'?0:W(1.6,5.34,63.8,68.05);
  const aim=overview.lerp(focus,f),pos=far.lerp(offset,f).add(aim);
@@ -125,6 +129,7 @@ function updateCamera(){
  cam.position.copy(pos);control.target.copy(aim);cam.lookAt(aim);cam.updateMatrixWorld()
 }
 function livePins(){
+ if(lesson?.active){live.ribbon.visible=false;byId('trackPins').hidden=true;return}
  const near=cam.position.distanceTo(control.target)<16,visible=marks&&!near&&mode==='flow';
  live.ribbon.visible=marks&&mode==='flow';
  $('#trackPins').hidden=!visible;
@@ -138,12 +143,21 @@ function livePins(){
  }
 }
 function liveFrame(render=true){
+ if(lesson?.active)return;
  if(!live||!ready||mode!=='flow')return;
  studentP=live.update(clockLive,marks);updateSteps();updateCamera();if(render)draw()
 }
 function liveLoop(stamp){
  frameNum=0;
  if(!ready||!live||!(mode==='flow'||mode==='model'&&index===2))return;
+ if(mode==='flow'&&lesson?.active){
+  if(!document.hidden&&!body.classList.contains('opening')&&stamp-frameAt>=(innerWidth<700?31:22)){
+   frameAt=stamp;lessonStep(stamp)
+  }
+  frameNum=requestAnimationFrame(liveLoop);return
+ }
+ if(!hardware&&lesson)hardware=lesson.rig(T,building,live);
+ if(hardware)hardware.idle(stamp);
  const delta=timeStamp?Math.min(.125,(stamp-timeStamp)/1000):0;timeStamp=stamp;
  if(!document.hidden&&!body.classList.contains('opening')&&((mode==='model'||playing)||transition)){
   if(mode==='flow'){
@@ -163,7 +177,7 @@ function bindLive(){
  cam=liveCam??=new T.PerspectiveCamera(36,1,.045,265);
  control=new OrbitControls(cam,renderer.domElement);
  control.maxPolarAngle=1.485;control.minPolarAngle=.007;control.minDistance=1.13;control.maxDistance=147;
- control.addEventListener('start',()=>{dragging=true;setGuide('free')});
+ control.addEventListener('start',()=>{dragging=true;if(lesson?.active)handCamera=true;else setGuide('free')});
  control.addEventListener('end',()=>{dragging=false;schedule()});control.addEventListener('change',schedule);
  if(guide==='free')guide='plan';liveButtons();transition=null
 }
@@ -207,7 +221,7 @@ function label(resetRail=false){
  press('lift',roof);press('flat',flat);press('mark',marks);
  tooltip('mark',marks?'隐藏热点':'显示热点');
  $('#flat span').textContent=flat?'返回斜视':'俯视平面';$('#lift span').textContent=roof?'显示屋顶':'隐藏屋顶';
- if(mode==='flow'){tooltip('mark',marks?'隐藏线路':'显示线路');return}
+ if(mode==='flow'){tooltip('mark',marks?'隐藏线路':'显示线路');markLesson();return}
  if(photo)$('#toPano').innerHTML=index>=12?icon('routepin')+'动态演示':icon('globe')+'进入全景';
  if(resetRail||!rail.childElementCount)railBuild();
  [...rail.children].forEach((b,i)=>b.setAttribute('aria-current',i===index?'true':'false'));
@@ -233,6 +247,7 @@ function dim(showIt){
  curtain.style.transition=showIt?'opacity .15s':'opacity .33s';curtain.style.opacity=showIt?'.44':'0'
 }
 function clean(yes){
+ if(lesson?.active&&yes)return;
  body.classList.toggle('clean',yes);show('bringBack',yes);
  if(ready)resize(false)
 }
@@ -248,7 +263,7 @@ const spots=[
 ];
 const links=[
  [1,11,8],[2,11,8],[3,4,6,5,8,1],[4,7,5,2],[6,3,7,5,8],[6,2,4,1,8],[8,4,5,7],[3,4,6],[9,6,2],[10,11,8],[9,11,8],[9,10,1]
-],modelLinks=[[1,11,8],[2,9,8],[3,4,6,5,7,8],[9,10,11,8],[2,9,8]];
+],modelLinks=[[1,11,8],[2,9,8],[2,6,7,3,4,5,8],[9,10,11,8],[2,9,8]];
 function makePins(){
  pins.replaceChildren();targets=[];
  if(!T||mode==='photo'||mode==='flow')return;
@@ -267,6 +282,7 @@ function makePins(){
  for(const j of (isPano?links:modelLinks)[index]){
   let [,x,y,z]=spots[j],title=tours[j][0];
   if(isPano&&index===0&&j===8)continue;
+  if(!isPano&&index===2&&j===2){x=-7.06;y=-5.6;z=1.28}
 
   if(j===1&&index===0){y=-10.35;x=-5.16;z=.24}
   if(isPano&&index===1&&j===11){x=4.3;y=-8.7;z=5.3}
@@ -285,13 +301,19 @@ function makePins(){
   if(eye)point.sub(new T.Vector3(eye[0],eye[2],-eye[1])).normalize().multiplyScalar(5);
   const el=document.createElement('button');
   el.innerHTML='<span>'+title+'</span>'+icon('bolt')+'<i></i>';el.className='glass';el.onclick=()=>go('pano',j);el.setAttribute('aria-label',title==='进入一层'||title==='上二层'?title:'前往'+title);
+  const sensorPick={2:['gate','welcome','迎宾终端'],6:['recycle','return','餐盘回收机'],7:['kitchen','kitchen','后厨终端']}[j];
+  if(sensorPick&&!isPano&&[1,2,4].includes(index)){
+    const [node,area,name]=sensorPick;
+    el.dataset.node=node;el.querySelector('span').textContent=name;
+    el.setAttribute('aria-label','查看'+name);el.onclick=()=>window.focusZone(area)
+  }
   pins.append(el);targets.push({el,point,targetId:j})
  }
 }
 let bounds={top:0,bot:0,right:0};
 function safeBounds(){
  const h=innerHeight;bounds={
- top:Math.max($('#switcher').getBoundingClientRect().bottom,mode==='model'?$('#settings').getBoundingClientRect().bottom:0)+5,
+ top:Math.max($('#switcher').getBoundingClientRect().bottom,$('#zoneNav').getBoundingClientRect().bottom,mode==='model'?$('#settings').getBoundingClientRect().bottom:0)+5,
  bot:$('#row').getBoundingClientRect().top-6||h,
  right:body.classList.contains('soft')&&innerWidth<=780&&innerHeight>550?innerWidth-9:$('#tools').getBoundingClientRect().left-12
  }
@@ -371,6 +393,7 @@ function resize(updateRail=true){
 }
 function home(){
  clearAuto();
+ if(lesson?.active&&!failed){handCamera=false;lessonStep(performance.now());return}
  if(!ready)return;
  if(mode==='flow'){setGuide('plan');return}
  if(mode==='photo'){crop=1;px=py=0;photoMove();return}
@@ -424,7 +447,7 @@ function photoMove(){
 function zoom(fac){
  if(!ready)return;
  clearAuto();
- if(mode==='flow')setGuide('free');
+ if(lesson?.active)handCamera=true;else if(mode==='flow')setGuide('free');
  if(mode==='photo'){crop=clamp(crop*fac,1,6);photoMove();return}
  if(mode==='pano')ac.fov=clamp(ac.fov/fac,17,104);
  else if(cam===oc){cam.zoom=clamp(cam.zoom*fac,control.minZoom,control.maxZoom);cam.updateProjectionMatrix()}
@@ -436,14 +459,17 @@ function zoom(fac){
  schedule()
 }
 function panic(){
+ if(lesson?.active){lesson.fallback(sceneData);leaveLesson()}
  if(failed)return;
  failed=true;clearAuto();
  for(const b of document.querySelectorAll('[data-mode]'))if(b.dataset.mode!=='photo')b.hidden=true;
  $('#switcher').hidden=true;
  if(control){control.dispose();control=null}
- go('photo',13);setTimeout(()=>message('此浏览器未启用 WebGL，已切换为效果图集',5500),250)
+ go('photo',13);if(lesson)openLesson();setTimeout(()=>message('此浏览器未启用 WebGL，已切换为效果图集',5500),250)
 }
 async function go(next,i=last[next],resetState=true){
+ if(lesson?.active&&!enteringLesson)leaveLesson();
+ if(activeZone&&!enteringZone)setActiveZone('');
  if(failed&&next!=='photo')return;
  if(next==='model'&&modelError)return;
  if(ready&&next===mode&&i===index&&resetState){home();return}
@@ -497,7 +523,7 @@ async function go(next,i=last[next],resetState=true){
  }catch(e){
    if(id!==seq)return;
    console.warn('View initialization:',String(e).slice(0,100),e.stack?.slice(0,460));dim(false);
-   if(mode==='flow'){await go('photo',13);message('无法启动三维演示，已打开一层动线图',4200);return}
+   if(mode==='flow'){if(lesson){panic();return}await go('photo',13);message('无法启动三维演示，已打开一层动线图',4200);return}
    if(mode==='model'){
      modelError=true;$('[data-mode=model]').hidden=true;await go('pano');
      message('此浏览器无法打开三维模型，已切换到全景漫游',4400)
@@ -561,7 +587,13 @@ function wire(){
  }
  addEventListener('resize',()=>resize());
  addEventListener('keydown',e=>{
-   if(body.classList.contains('opening')||e.altKey||e.metaKey||e.ctrlKey||e.target.type==='range')return;
+   if(body.classList.contains('opening')||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,select,textarea,dialog'))return;
+   if(lesson?.active){
+    if(e.key==='Home'||e.key.toLowerCase()==='r')home();
+    if(e.key==='+'||e.key==='=')zoom(1.23);
+    if(e.key==='-')zoom(1/1.23);
+    return
+   }
    if(mode==='flow'&&e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('#livePlay').click();return}
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();change(e.key==='ArrowLeft'?-1:1)}
    if(e.key==='Home'||e.key.toLowerCase()==='r')home();
@@ -572,7 +604,7 @@ function wire(){
    if(e.key.toLowerCase()==='m'&&mode!=='photo')$('#mark').click()
  });
  addEventListener('tourstart',()=>{if(failed)$('#switcher').hidden=true;label();resize()});
- addEventListener('tourpause',clearAuto)
+ addEventListener('tourpause',()=>{clearAuto();if(lesson?.active){leaveLesson();addEventListener('tourstart',()=>openLesson(),{once:true})}})
 }
 function init(){
  wire();
@@ -759,15 +791,209 @@ async function animateCanteen(building){
  contact.forEach(([x,y,w,d],i)=>shadows.setMatrixAt(i,new T.Matrix4().compose(vec(x,y,.013),q(),vec(w,d,1))));
  group.add(shadows);
  const cast=meta.figures.map(person),hero=cast[0];
+ // The seated hand is modelled around a pair of chopsticks. In its local
+ // frame +Y points at the tips, +Z separates the two shafts. Distances in m.
+ const wristLocal=vec(-.024,-.065,-.071);
+ const stickLength=.238,tipY=.159,lowerZ=-.013,upperZ=.013;
+ const gripShape=(()=>{
+  const xyz=[],idx=[],weight=[];
+  // Elliptical lofts along the wrist, metacarpals and each flexed finger.
+  // The last column is the influence of the mobile (upper) chopstick.
+  function sweep(sections,across,n=10){
+   const axis=V(across).normalize(),points=sections.map(row=>vec(...row.slice(0,3)).multiplyScalar(.001));
+   const curve=new T.CatmullRomCurve3(points),N=(points.length-1)*3;
+   for(let i=0;i<=N;i++){
+    const s=i/N,k=min(sections.length-2,Math.floor(i/3)),a=sections[k],b=sections[k+1];
+    const lerp=(j,d=0)=>mix(a[j]??d,b[j]??d,i/3-k);
+    const p=curve.getPoint(s),t=curve.getTangent(s),u=axis.addScaledVector(t,-axis.dot(t)).normalize(),v=vec().crossVectors(t,u);
+    const base=xyz.length/3;
+    for(let j=0;j<n;j++){
+     const angle=j*tau/n;
+     const point=p.clone().addScaledVector(u,.001*lerp(3)*cos(angle))
+       .addScaledVector(v,.001*mix(a[4]??a[3],b[4]??b[3],i/3-k)*sin(angle));
+     xyz.push(...point.toArray());weight.push(lerp(5));
+     const x=base+j,y=base+(j+1)%n;
+     if(i)idx.push(x-n,y-n,x,x,y-n,y);
+     if(j>0&&j<n-1){
+      if(!i)idx.push(base,y,x);
+      if(i===N)idx.push(base,x,y)
+     }
+    }
+   }
+  }
+  sweep([[-39,-77,-83,12,11],[-32,-71,-78,22,21],[-24,-65,-71,25,24],[-10,-58,-58,28,22],[10,-47,-48,31,18],
+   [24,-36,-34,34,16],[30,-23,-19,37,15],[34,-9,-10,37,14],[35,2,-7,32,10],[33,10,-7,20,3]],[-.17,-.55,1],20);
+  // Thumb pad presses the top stick against the curled index and middle finger.
+  sweep([[-14,-52,-57,15],[-15,-43,-36,17],[-17.5,-31,-13,14],[-15.8,-18,6,13],[-14,-2,13,11],[-12,9,14,8.8],[-11,14,14,4.8],[-11,15.5,14,1.3]],[0,1,-.2],12);
+  sweep([[27,-16,14,11],[34,-1,23,10.8],[32,14,29,10,10,.35],[21,27,30,9,9,.76],[7,32,26,8.7,8.7,1],[-1,31,22.7,7.8,7.8,1],[-6,28,22,5.6,5.6,1],[-8,26,21.5,1.8,1.8,1]],[0,0,1],12);
+  sweep([[34,-9,2,10],[40,8,5,10],[34,24,7,9.6,9.6,.25],[22,30,5,9,9,.74],[10,24,4,8.4,8.4,.83],[5,15,3,7,7,.6],[5,11,2.8,4.5,4.5,.42],[5,9.5,2.8,1.4,1.4,.37]],[0,0,1]);
+  // Ring finger supports the stationary stick. The little finger folds below it.
+  sweep([[35,-6,-16,10],[40,10,-16,9.5],[34,24,-14,9],[22,29,-15,8.4],[9,25,-19,8],[4,19,-22.5,7.3],[3,15,-22.5,5],[3,13,-22.5,1.5]],[0,0,1]);
+  sweep([[30,-8,-32,8.7],[34,8,-34,8.1],[28,20,-33,7.7],[18,23,-33,7.3],[8,18,-35,6.4],[6,12,-35,3]],[0,0,1]);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setIndex(idx);g.computeVertexNormals();
+  // The upper two fingertips rock with the mobile stick. A second shape
+  // unfolds all the fingers during pickup and release at the holder.
+  const open=xyz.slice(),unclasp=xyz.slice();
+  for(let i=0;i<weight.length;i++)open[i*3+2]+=weight[i]*.0052;
+  for(let i=0;i<weight.length;i++){
+   const k=3*i,x=xyz[k],y=xyz[k+1],z=xyz[k+2];
+   const fingers=ramp(y,.002,.025),thumb=(1-ramp(x,-.01,0))*ramp(z,-.025,.004)*(1-ramp(y,.014,.024));
+   unclasp[k]+=fingers*(.032-x)*.74-.016*thumb;
+   unclasp[k+1]+=fingers*.013;
+   unclasp[k+2]+=.003*fingers;
+  }
+  g.morphAttributes.position=[open,unclasp].map(a=>new T.Float32BufferAttribute(a,3));
+  return g
+ })();
+ const shaft=(()=>{
+  const g=new T.CylinderGeometry(.00235,.00455,stickLength,12,24);
+  g.translate(0,tipY-stickLength/2,0);
+  const rgb=[],pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   const f=(pos.getY(i)-tipY+stickLength)/stickLength;
+   const c=new T.Color(f>.064&&f<.103?0xe0b370:f<.175?0x532d20:0x895030);
+   c.lerp(new T.Color(0xc48851),smooth((f-.54)*2.3)*.63);
+   rgb.push(...c.toArray())
+  }
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));return g
+ })();
+ const wood=new T.MeshStandardMaterial({vertexColors:true,roughness:.42}),morselGeo=new T.DodecahedronGeometry(.0105,1);
+ const morsels=[0xb95118,0x539330,0xf1dfae].map(color=>new T.MeshStandardMaterial({color,roughness:.49}));
+ function solid(parent,geometry,material){
+  const m=new T.Mesh(geometry,material);m.castShadow=m.receiveShadow=true;parent.add(m);return m
+ }
+ function pair(parent){
+  const fixed=solid(parent,shaft,wood),moving=solid(parent,shaft,wood);
+  fixed.position.z=lowerZ;moving.position.z=upperZ;
+  fixed.rotation.x=.026;
+  return moving
+ }
+ function withoutBone(g,id){
+  const kept=[],indices=g.index.array,skin=g.attributes.skinIndex;
+  for(let k=0;k<indices.length;k+=3){
+   if(skin.getX(indices[k])!==id)kept.push(indices[k],indices[k+1],indices[k+2])
+  }
+  return new T.Uint16BufferAttribute(kept,1)
+ }
+ function makeGrip(actor){
+  const {mesh,o,j}=actor,g=mesh.geometry,skin=g.attributes.skinIndex,col=g.attributes.color,pos=g.attributes.position;
+  const handID=o.names.indexOf('hand1'),headID=o.names.indexOf('head');
+  const original=g.index,holding=withoutBone(g,handID),lip=vec();
+  let skinColor,n=0;
+  // Resolve skin tone and lip centre from the baked figure, including its
+  // individual head turn. Only the lip stroke uses this terracotta pigment.
+  for(let i=0;i<pos.count;i++){
+   const id=skin.getX(i);
+   if(id===handID&&!skinColor)skinColor=new T.Color().fromBufferAttribute(col,i);
+   if(id===headID&&abs(col.getX(i)-141**2/65025)<.0001&&abs(col.getY(i)-71**2/65025)<.0001){
+    lip.add(vec().fromBufferAttribute(pos,i));n++
+   }
+  }
+  if(n)lip.multiplyScalar(1/n).sub(j.head);else lip.set(0,.079,-.071);
+  lip.add(vec(0,.008,-.0015));
+  const frame=new T.Group();frame.name='右手 · 握筷';mesh.skeleton.bones[handID].add(frame);
+  frame.position.copy(j.arm1[2]).sub(wristLocal);
+  const hand=solid(frame,gripShape,new T.MeshStandardMaterial({color:skinColor,roughness:.70}));
+  const sticks=new T.Group();frame.add(sticks);
+  const mobile=pair(sticks),bite=solid(sticks,morselGeo,morsels[0]);
+  const wrist=vec(),rotation=q();
+  function visible(yes,holdingSticks=yes){
+   sticks.visible=holdingSticks;
+   frame.visible=yes;const next=yes?holding:original;
+   if(g.index!==next)g.setIndex(next)
+  }
+  function aim(target,yaw,pitch,spread,taste,dish,unclasp){
+   hand.morphTargetInfluences[1]=unclasp;
+   // Opening is around the thumb web, with just the upper shaft mobile.
+   const fixedTip=lowerZ+tipY*sin(.026);
+   mobile.rotation.x=Math.asin((fixedTip+spread-upperZ)/tipY);
+   hand.morphTargetInfluences[0]=clamp((spread-.018)/.026,-.44,.8);
+   const centre=vec(0,tipY*(cos(mobile.rotation.x)+cos(.026))*.5,fixedTip+spread*.5);
+   bite.position.copy(centre);bite.position.y+=.0015;
+   bite.visible=taste>.01;bite.scale.set(1.14*taste,1.25*taste,.83*taste);bite.material=morsels[dish];
+   rotation.copy(rotate(-pitch,0,yaw));
+   wrist.copy(wristLocal).sub(centre).applyQuaternion(rotation).add(target)
+  }
+  return {visible,aim,wrist,rotation,lip}
+ }
+ const dining=new Map();
+ for(const a of cast)if(a===hero||a.o.pose==='eat'||a.o.pose==='bar')dining.set(a,makeGrip(a));
+ // A small personal chopstick holder sits beside the student's tray.
+ const restPoint=vec(.277,.445,.775),restYaw=.32,restPitch=PI/2;
+ const stand=new T.Group();stand.position.set(4.235,-4.45,0);stand.rotation.z=PI;group.add(stand);
+ const cup=new T.Group();stand.add(cup);cup.position.set(restPoint.x,restPoint.y,.764);
+ const profile=[[0,0],[.031,0],[.037,.006],[.041,.096],[.04,.1],[.036,.1],[.035,.096],[.03,.012],[0,.012]];
+ const ceramic=new T.MeshStandardMaterial({color:0x699185,roughness:.33});
+ const vessel=solid(cup,new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),28),ceramic);vessel.rotation.x=PI/2;
+ const rim=solid(cup,new T.TorusGeometry(.039,.0024,6,28),new T.MeshStandardMaterial({color:0xe8d9bb}));rim.position.z=.097;
+ const resting=new T.Group();stand.add(resting);pair(resting).rotation.x=-.026;
+ resting.position.copy(restPoint);resting.position.z+=tipY;resting.quaternion.copy(rotate(-restPitch,0,restYaw));
+
+ // Solve from the food and the moving face back through the wrist to the
+ // elbow. The path is deterministic when the timeline is scrubbed.
+ function dine(actor,base,body,look,phase,lift,course,t){
+  const rig=dining.get(actor),main=actor===hero,bar=actor.o.pose==='bar';
+  const {j}=actor;
+  const lips=sub(j.head,j.root).add(rig.lip.clone().applyQuaternion(look)).applyQuaternion(body).add(base);
+  const fromPlate=main?(course===0?vec(-.055,.537,.831):vec(.069,.563,.832)):
+    (bar?vec(.088,.519,1.123):vec(-.070,.563,.829));
+  // Pinch on the tray; keep the upper stick closed as the bite slides off.
+  // The tips only part for the next bite once the hand clears the face.
+  const take=ramp(phase,.34,.59),swallow=ramp(phase,1.87,2.08),open=ramp(phase,2.56,3.17);
+  const held=take*(1-swallow),approach=1-ramp(phase,.04,.38);
+  const depart=ramp(phase,2.52,3.58);
+  const arc=sin(PI*lift);
+  const target=fromPlate.clone();
+  if(main&&course===0)target.lerp(vec(.069,.563,.832),depart);
+  target.z+=.026*(approach+depart);
+  target.lerp(lips,lift);
+  target.y+=.035*arc;target.z+=.034*arc;
+  target.y-=.004*lift*ramp(phase,1.84,2.04)*(1-ramp(phase,2.06,2.18));
+  const cycle=phase*tau/3.82;
+  let yaw=mix((bar?.68:.94)+.045*sin(cycle),2.2,lift);
+  let pitch=mix(.875+.025*cos(cycle),-.03,lift);
+  let spread=mix(mix(.034,.018,take),.0062,swallow);
+  spread=mix(spread,.034,open);
+  let portion=held;
+  if(main){
+   const liftOut=windowed(t,37.59,37.98,45.31,45.68);
+   const toPlate=windowed(t,37.85,38.46,44.65,45.43);
+   yaw=mix(restYaw,yaw,toPlate);pitch=mix(restPitch,pitch,toPlate);
+   target.lerp(restPoint,1-toPlate);target.z+=.125*liftOut*(1-toPlate);
+   spread=mix(.0177,spread,toPlate);portion*=toPlate;
+  }
+  rig.aim(target,yaw,pitch,spread,portion,course,main?1-windowed(t,37.39,37.59,45.68,45.88):0);
+  return rig
+ }
+ function handGoal(rig,j){
+  return [sub(j.arm1[3],j.arm1[2]).applyQuaternion(rig.rotation).add(rig.wrist),rig.rotation]
+ }
  function meal(x,y,z,yaw){
   const parent=new T.Group();group.add(parent);parent.position.set(x,y,z);parent.rotation.z=yaw*rad;
   prop('china',parent);for(let i=0;i<3;i++)prop('dish'+i,parent);return parent
  }
- function copySet(id,x,y,z,yaw){
+ // Only strip the two horizontal sticks from copies for the seated diners.
+ // The tea shares their pigment but sits higher, outside this tray edge.
+ const dinerTrays=(objs[165]||[]).map(({geometry:g,material})=>{
+  const {position:p,color:c}=g.attributes;
+  if(!c||!g.index)return {geometry:g,material};
+  const stick=i=>Math.abs(c.getX(i)-79**2/65025)<.0001&&
+   Math.abs(c.getY(i)-40**2/65025)<.0001&&Math.abs(c.getZ(i)-25**2/65025)<.0001&&
+   p.getY(i)>.010&&p.getY(i)<.020&&p.getZ(i)>.099&&p.getZ(i)<.121;
+  const indices=g.index.array,keep=[];
+  for(let k=0;k<indices.length;k+=3){
+   const a=indices[k],b=indices[k+1],d=indices[k+2];
+   if(!(stick(a)&&stick(b)&&stick(d)))keep.push(a,b,d)
+  }
+  if(indices.length-keep.length!==56*3)return {geometry:g,material};
+  const geometry=g.clone();geometry.setIndex(keep);
+  return {geometry,material}
+ });
+ for(const [x,y,z,yaw] of meta.meals){
   const g=new T.Group();g.rotation.y=yaw*rad;g.position.set(x,z,-y);layers.low.add(g);
-  for(const src of objs[id]){const ob=new T.Mesh(src.geometry,src.material);ob.receiveShadow=true;g.add(ob)}
+  for(const src of dinerTrays){const ob=new T.Mesh(src.geometry,src.material);ob.receiveShadow=true;g.add(ob)}
  }
- for(const v of meta.meals)copySet(165,...v);
  const served=meal(-4.82,1.251,.83,0),green=meal(0,0,0,0);
  cast[2].root.add(green);green.position.set(0,.421,1.041);
  const chair=new T.Matrix4(),rotY=(a)=>q().setFromAxisAngle(vec(0,1,0),a),movingChair=[];
@@ -800,7 +1026,7 @@ async function animateCanteen(building){
    let near=0,tilt=.016*w,yaw=.035*slow,nod=.058*a,turn=.13*look,shift=.011*slow;
    const eat=kind==='bar'||kind==='eat',lap=u%5.8;
    if(eat){
-    near=windowed(lap,.9,2.25,2.85,4.08);tilt-=near*.061;nod+=near*.056;turn*=.5
+    near=windowed(lap*3.82/5.8,.65,1.78,2.11,3.43);tilt-=near*.061;nod+=near*.056;turn*=.5
    }else if(kind==='chat'){tilt+=.052*slow;turn+=.16*w;nod+=.061*sin(4*u)}
    else if(['serve','wash','pay'].includes(kind)){
     near=windowed(lap,.55,2.14,3.1,4.96);tilt+=near*.11;turn+=.16*near;nod+=.105*near
@@ -808,16 +1034,22 @@ async function animateCanteen(building){
    else if(kind==='cook'){nod=.032*sin(4*u);tilt+=.028*w}
    const base=j.root.clone().add(vec(shift,.008*b,.006*w));
    if(kind==='carry'){green.position.set(shift,.416+.018*b,1.042+.012*a);green.rotation.z=yaw}
-   pose(base,rotate(tilt,.019*w,yaw),rotate(nod,0,turn),(s,h)=>{
+   const body=rotate(tilt,.019*w,yaw),head=rotate(nod,0,turn);
+   const rig=eat&&dine(cast[i],base,body,head,lap*3.82/5.8,near,0,t);
+   if(rig)rig.visible(true);
+   pose(base,body,head,(s,h)=>{
     let x=.013*w,y=.014*b,z=.011*a,rx=0,rz=0,ry=0;
     if(s===1){
-     if(eat){x=.012*slow+.079*near;y=.008*b-.074*near;z=.009*w+.127*near;rx=.68*near;rz=.47*near}
+     if(rig)return handGoal(rig,j);
      else if(kind==='chat'){z=.05+.057*w;y=.037*b;rx=.16*w;rz=.22*b;x=.044*slow}
      else if(kind==='serve'){x=-.145*near;y=-.237*near;z=.076*sin(near*PI)+.028*near;rx=near*.14;rz=near*.64}
      else if(kind==='pay'){x=.052*near;y=.065*near;z=.018*b+.067*(1-near);rx=-.41*near;rz=.083*w}
      else if(kind==='cook'){x=.045*slow;z=.044+.054*sin(10*u);rx=.092*sin(10*u);ry=.18*cos(10*u)}
      else if(kind==='wash'){x=-.07*near;rx=-.78*near;z=.092*near;y=.082*near}
      else if(kind==='push'){x=-.183+.029*sin(6*u);y=.105+.017*a;z=.048+.015*w;rx=-.34}
+    }else if(eat){
+     const dir=vec(-.035,.124,-.032);
+     return [vec(-.226,.462+.006*b,(kind==='bar'?1.125:.822)+.003*a),unit(sub(h,j['arm-1'][2]),dir)]
     }else if(kind==='push'){x=.181+.027*sin(6*u);y=.102-.033*a;z=.009-.012*w;rx=-.4}
     else if(kind==='wash'){x=.126-.047*near;z=.077+.027*near;y=.073}
     else if(kind==='chat'){x=.014*a;z=.029+.038*b;rx=.113*b}
@@ -828,10 +1060,15 @@ async function animateCanteen(building){
  }
  const tray=new T.Group();group.add(tray);
  const empty=prop('empty',tray),china=prop('china',tray),food=[0,1,2].map(i=>prop('dish'+i,tray)),
-  spoon=prop('spoon',hero.root),chopsticks=prop('sticks',hero.root),phone=prop('phone',hero.root);
- const bite=new T.Mesh(new T.SphereGeometry(.015,9,7),new T.MeshStandardMaterial({color:0xb25c22}));
- bite.position.set(-.12,.148,-.12);chopsticks.add(bite);
- const scoop=bite.clone();scoop.position.set(.045,.229,-.061);scoop.scale.set(2,2.3,1.7);spoon.add(scoop);
+  spoon=prop('spoon',hero.root),phone=prop('phone',hero.root);
+ // This tray has a separate utensil holder. Remove its moulded spare pair,
+ // leaving the identical trays at the serving counter unchanged.
+ china.geometry=china.geometry.clone();
+ const trayRGB=china.geometry.attributes.color;
+ const utensils=china.geometry.index.array.findIndex(i=>trayRGB.getX(i)<.12&&trayRGB.getY(i)<.04);
+ if(utensils>=0)china.geometry.setDrawRange(0,utensils);
+ const scoop=solid(spoon,new T.SphereGeometry(.015,9,7),morsels[0]);
+ scoop.position.set(.045,.229,-.061);scoop.scale.set(2,2.3,1.7);
  const paths=[
   [0,7.25,[[-7.074,-7.04],[-7.074,-2.47],[-7.19,-.28],[-7.55,.61],[-7.55,1.102]]],
   [9,13.83,[[-7.55,1.102],[-7.35,.28],[-6.82,-.018],[-5.0,-.018],[-4.05,.012],[-3.5,.33],[-3.462,.88]]],
@@ -882,10 +1119,11 @@ async function animateCanteen(building){
   const step=distance/1.10,phase=step*tau,sway=sin(phase)*speed,up=sin(phase)**2*speed,
    breath=sin(t*1.95),small=sin(t*1.57),hold=W(6.91,7.99,58.1,58.91),
    take=W(7.17,7.96,8.06,8.81),choose=W(13.83,14.52,17.76,18.48),pay=W(25.26,26.22,28.67,29.45),
-   phoneOut=W(26.15,26.85,28.28,28.85),useSpoon=W(14.44,14.96,17.31,17.88),
-   sit=W(36.75,38.07,45.67,46.97),atTable=W(35.5,36.52,47.32,48.23),eat=W(37.91,38.61,45.18,45.92),
+   phoneOut=lesson?.active?0:W(26.15,26.85,28.28,28.85),useSpoon=W(14.44,14.96,17.31,17.88),
+   sit=W(36.75,38.07,45.67,46.97),atTable=W(35.5,36.52,47.32,48.23),eat=W(36.91,37.59,45.68,46.35),
    handoff=W(55.93,56.95,58.01,59.02),push=S(57.08,58.08),leanForward=W(35.5,36.52,37.18,38.12)+W(45.68,46.49,47.38,48.42),
-   biteTime=(t-38.12+39.5)%3.95,raised=windowed(biteTime,.58,1.69,2.15,3.24)*eat;
+   course=t<41.88?0:1,biteTime=t-38.06-course*3.82,
+   raised=windowed(biteTime,.65,1.78,2.11,3.43)*eat;
   hero.root.position.copy(p);hero.root.rotation.z=angle;hero.root.visible=t<68.88;
   cursor.position.copy(p);cursor.visible=hero.root.visible;halo.scale.setScalar(1+.046*small);
   const chairOut=W(33.36,34.66,36.96,38.07)+W(45.67,46.69,49.43,50.29);
@@ -915,11 +1153,9 @@ async function animateCanteen(building){
   const spoonGoal=vec(.177-.202*serveMove,.668-.347*serveMove,1.069+.089*sin(serveMove*PI)-.108*serveMove);
   spoon.position.copy(spoonGoal);spoon.rotation.set(-.016*serveMove,.19*serveMove,1.18*serveMove);
   spoon.visible=useSpoon>.68;scoop.visible=t>15.13&&t<16.29;
-  const mouth=vec(.098+.005*small+.071*raised,.355+.006*raised,.972+.109*raised+.005*small);
-  const aimBite=vec(-.012,.255,1.088).sub(mouth);
-  const gripTilt=q().slerp(unit(vec(-.12,.148,-.12),aimBite),raised);
-  chopsticks.position.copy(mouth);chopsticks.quaternion.copy(gripTilt);
-  chopsticks.visible=eat>.61;bite.visible=biteTime>.65&&biteTime<1.85;
+  const gripping=t>=37.59&&t<=45.68,handReady=t>=37.39&&t<=45.88;
+  const rig=dining.get(hero);rig.visible(handReady,gripping);resting.visible=!gripping;
+  if(eat>0)dine(hero,pelvis,rot,head,biteTime,raised,course,t);
   phone.position.set(.39+.061*phoneOut,.478+.026*small,1.169+.018*breath);phone.rotation.x=.3*phoneOut;phone.visible=phoneOut>.64;
   panels[0].visible=t>26.78&&t<=27.71;panels[1].visible=t>27.71&&t<29.83;
   light.visible=pay>.96&&t<26.78;light.position.set(2.894,1.841+.175*sin(t*5.1),1.102);
@@ -932,10 +1168,29 @@ async function animateCanteen(building){
    const off=cos(phase+.055)*s*speed;
    let target=vec(.247*s,.022+.228*off,.798+.054*abs(off)+.015*small),pitch=-1.15+.49*off;
    target.lerp(dishPoint.clone().add(vec(.213*s,-.027,.021)),hold);pitch=mix(pitch,0,hold);
+   if(lesson?.active){
+    // Let go and take both hands clear of the weighing platform.
+    const release=W(26.22,26.64,28.36,28.67);
+    target.lerp(vec(.285*s,.385,1.079),release);
+    pitch=mix(pitch,-.28,release)
+   }
    if(s===1){
     target.lerp(spoonGoal,useSpoon);target.lerp(phone.position,phoneOut);
-    target.lerp(mouth,eat);pitch+=eat*(.48+.29*raised)
-   }else target.lerp(vec(-.148,.464,.842+.01*small),eat);
+    if(handReady)return handGoal(rig,hero.j);
+    if(eat>0){
+     // Approach and leave the holder with the wrist in the same place as
+     // the fully flexed hand, without dragging the chopsticks through the cup.
+     const w=hero.j.arm1[2],reach=sub(h,w),pick=unit(reach,vec(.055,.098,.055).applyQuaternion(rig.rotation));
+     const close=W(36.91,37.39,45.88,46.35);
+     const turn=rotate(pitch,0,.056*small).slerp(pick,close);
+     const end=rig.wrist.clone().add(reach.applyQuaternion(pick));
+     target.lerp(end,close);target.z+=.052*sin(PI*close);
+     return [target,turn]
+    }
+   }else if(eat>0){
+    const palm=unit(sub(h,hero.j['arm-1'][2]),vec(.025,.12,-.022));
+    return [target.lerp(vec(-.231,.468,.824+.003*small),eat),rotate(pitch,0,-.056*small).slerp(palm,eat)]
+   }
    if(released)target.lerp(vec(s*.214,.788,.933),1-S(58.05,58.87));
    return [target,rotate(pitch,0,.056*s*small+(s>0?.65*eat:0))]
   },s=>{
@@ -1009,8 +1264,172 @@ async function animateCanteen(building){
  }
 
  update(0,false);
- return {update,ribbon,cursor,cast,exterior}
+ return {update,ribbon,cursor,cast,exterior,tray,hero,food,empty,china,belt,panels,light,blink,phone,resting}
 }
+
+// The nav uses the same scene graph, rotation, zoom and history as the tour.
+const zoneNav=byId('zoneNav');
+const zoneTargets={welcome:'lobby',return:'return',kitchen:'prep'};
+const standardTour=tours.slice();
+let activeZone='',enteringZone=false;
+function zoneInsets(){
+ if(!activeZone||body.classList.contains('opening'))return;
+ const top=zoneNav.getBoundingClientRect().bottom;
+ const bottom=innerHeight-byId('dock').getBoundingClientRect().top;
+ body.style.setProperty('--zone-safe-top',Math.ceil(top+12)+'px');
+ body.style.setProperty('--zone-safe-bottom',Math.ceil(bottom+10)+'px')
+}
+function setActiveZone(key){
+ if(activeZone===key)return;
+ if(activeZone){
+  const prior=tours.findIndex(t=>t[2]===zoneTargets[activeZone]);
+  tours[prior]=standardTour[prior]
+ }
+ activeZone=key;
+ if(key)body.dataset.zone=key;else delete body.dataset.zone;
+ for(const b of zoneNav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.zoneKey===key));
+ zoneInsets();
+ window.dispatchEvent(new CustomEvent('zonechange',{detail:key}));
+ if(ready&&mode==='pano')resize(false)
+}
+function galleryZone(scene){
+ let idx=photos.findIndex(([,,spot])=>spot===scene);
+ if(idx>=0)return idx;
+ // WebGL-unavailable browsers can still use the original full-size kitchen view.
+ idx=photos.length;
+ photos.push([tours[scene][0],tours[scene][1],scene]);
+ sceneData.photos[idx]=sceneData.extra[tours[scene][2]];
+ sceneData.thumbs[idx+1]=sceneData.thumbs[tours[scene][6]];
+ if(mode==='photo')railBuild();
+ return idx
+}
+window.focusZone=function focusZone(key){
+ if(key&&lesson)return openLesson(key);
+ if(!key){setActiveZone('');return}
+ const idx=tours.findIndex(t=>t[2]===zoneTargets[key]);
+ if(idx<0)return;
+ if(body.classList.contains('opening'))byId('enter').click();
+ if(body.classList.contains('clean'))clean(false);
+ // Face the entrance doors from the lobby. Keep the return belt clear of
+ // the side panel. Reset uses this heading until the user leaves the area.
+ if(!failed){
+  const view=tours[idx]=standardTour[idx].slice();
+  const wide=innerWidth>760;
+  if(key==='welcome'){view[3]=wide?-160:-173;view[4]=3}
+  if(key==='return'&&wide)view[3]+=9
+ }
+ enteringZone=true;
+ let task;
+ try{task=failed?go('photo',galleryZone(idx)):go('pano',idx)}
+ finally{enteringZone=false}
+ setActiveZone(key);
+ return task
+};
+zoneNav.addEventListener('click',e=>{
+ const key=e.target.closest('[data-zone-key]')?.dataset.zoneKey;
+ if(key)window.focusZone(activeZone===key?'':key)
+});
+window.addEventListener('tourpause',()=>setActiveZone(''));
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeZone)setActiveZone('')});
+window.addEventListener('resize',zoneInsets);
+if(typeof ResizeObserver!=='undefined'){
+ const zoneResize=new ResizeObserver(zoneInsets);
+ zoneResize.observe(byId('dock'));zoneResize.observe(zoneNav)
+}
+new MutationObserver(()=>{
+ if(failed)root.classList.add('zoneFallback');
+ if(body.classList.contains('clean'))setActiveZone('')
+}).observe(body,{attributeFilter:['class']});
+new MutationObserver(()=>{if(failed)root.classList.add('zoneFallback')}).observe(root,{attributeFilter:['data-view']});
+
+
+// Interactive service stations share the food hall, actor rig and camera with the tour.
+let lesson=null,enteringLesson=false,hardware,handCamera=false,frameAt=0;
+function markLesson(){
+ const active=!!lesson?.active;
+ body.classList.toggle('inService',active);
+ byId('interactive').setAttribute('aria-pressed',String(active));
+ if(active)for(const b of document.querySelectorAll('#switcher [data-mode]'))b.setAttribute('aria-pressed','false')
+}
+function setCameraBounds(){
+ if(!lesson?.active||cam!==liveCam||!cam)return;
+ const w=innerWidth,h=innerHeight,{cx,cy,available}=lesson.space(w,h);
+ const goal=Math.min(.99,Math.max(.19,available/h));
+ cam.aspect=w/h;
+ cam.fov=2*Math.atan(Math.tan(18*rad)/goal)/rad;
+ cam.setViewOffset(w,h,w/2-cx,h/2-cy,w,h);
+ cam.updateProjectionMatrix()
+}
+function lessonStep(ts){
+ if(!lesson||!live||cam!==liveCam||mode!=='flow'||!ready||failed)return;
+ const state=lesson.pose(ts);
+ if(!state)return;
+ if(!hardware)hardware=lesson.rig(T,building,live);
+ const shot=hardware.move(state,ts,lesson.active);
+ if(!handCamera||state.moving){
+   handCamera=false;
+   const c=shot.camera,p=shot.at;
+   cam.position.copy(c);control.target.copy(p);cam.lookAt(p);cam.updateMatrixWorld()
+ }
+ lesson.pin(shot.target.clone().project(cam),state);
+ draw()
+}
+function leaveLesson(){
+ if(!lesson?.active)return;
+ lesson.hide();markLesson();handCamera=false;frameAt=0;
+ hardware?.exit();clearAuto();
+ if(ready&&mode==='flow'){
+  timeStamp=0;guide='follow';transition=null;liveButtons();label();resize()
+ }
+}
+function openLesson(key){
+ if(!lesson)return;
+ if(body.classList.contains('opening'))byId('enter').click();
+ if(body.classList.contains('clean'))clean(false);
+ if(activeZone)setActiveZone('');
+ clearAuto();handCamera=false;frameAt=0;
+ lesson.show(key,failed);markLesson();
+ if(failed){lesson.fallback(sceneData);return}
+ if(mode!=='flow'){
+  enteringLesson=true;
+  try{go('flow',0)}finally{enteringLesson=false}
+ }else if(ready){
+  label();resize(false);lessonStep(performance.now())
+ }
+}
+const screenTap=new TappedPoint();
+function TappedPoint(){
+ let start=null;
+ stage.addEventListener('pointerdown',e=>{
+  if(!lesson?.active||e.button!==0)return;
+  start=[e.clientX,e.clientY]
+ },true);
+ stage.addEventListener('pointerup',e=>{
+  if(!start||!lesson?.active||!hardware||!ready)return;
+  const dist=Math.hypot(e.clientX-start[0],e.clientY-start[1]);start=null;
+  if(dist>5)return;
+  const ray=new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+  if(hardware.hit(ray))lesson.tap()
+ },true)
+}
+window.connectService=(api,start)=>{
+ lesson=api;
+ byId('interactive').hidden=false;
+ byId('interactive').onclick=()=>openLesson();
+ if(!body.classList.contains('opening'))openLesson(start);
+ else {
+  // Default to the guided, hands-on mode as soon as the 3× intro ends.
+  addEventListener('tourstart',()=>openLesson(start),{once:true})
+ }
+ return {
+   visit:openLesson,
+   resetView(){handCamera=false;if(ready&&lesson.active&&!failed){setCameraBounds();lessonStep(performance.now())}},
+   refit(){if(ready&&lesson.active&&!failed)setCameraBounds()},
+   end:leaveLesson
+ }
+};
+
 
 init()
 };

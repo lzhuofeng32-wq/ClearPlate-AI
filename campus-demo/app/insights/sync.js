@@ -115,6 +115,15 @@ async function saveWeighed(input,viaTray=true,replaceBase=false){
  const g=A.sum(plate.waste,item=>item.grams);
  notice=(previous?'本盘已更正':'已同步 1 盘')+' · '+plate.window+' / '+plate.meal+' · '+(g?n(g,2).replace(/\.?0+$/,'')+' g':'光盘')+(sample?' · 仅供演示':'');
  window.syncButton();remember(sourceFor());repaint();announceBook();
+ if(viaTray&&photo){
+  let thumb='';
+  try{
+   const c=document.createElement('canvas'),ratio=Math.min(1,800/Math.max(photo.naturalWidth,photo.naturalHeight));
+   c.width=Math.round(photo.naturalWidth*ratio);c.height=Math.round(photo.naturalHeight*ratio);
+   c.getContext('2d').drawImage(photo,0,0,c.width,c.height);thumb=c.toDataURL('image/jpeg',.86)
+  }catch{}
+  window.dispatchEvent(new CustomEvent('stationplate',{detail:{sample,id:plate.id,weight:g,time:Date.now(),photo:thumb,origin:sample?'示例盘 · 手动录重':'本页识别 · 手动录重'}}))
+ }
  if(viaTray)setTimeout(()=>{
    if(page!=='tray')return;
    location.hash='home';navigate();
@@ -124,6 +133,8 @@ async function saveWeighed(input,viaTray=true,replaceBase=false){
 id('trayToLive').onclick=async()=>{
  if(!result||loading||!photo)return;
  const image=photo,detections=result.detections,sample=activeSample>=0;
+ const paired=window.PairDesk?.matchInput(image);
+ if(paired){window.PairDesk.openResult(paired);return}
  await loadedBook;
  if(photo!==image||page!=='tray')return;
  if(!selectedImage.has(image))selectedImage.set(image,newID());
@@ -151,6 +162,46 @@ function context(){
 const openAdmin=()=>{window.suiChat?.close();window.showPurchase(context,localPost)};
 id('opLaunch').onclick=openAdmin;
 id('ixAdmin').onclick=openAdmin;
+// Only the confirmed, edible POST-meal mass belongs in the waste ledger.
+// Never add a served tray as a second returned tray or infer grams from pixels.
+window.pairedTools={
+ async sample(row){
+  await loadedBook;
+  const r=MealPair.result(row);
+  if(row.origin!=='sample'||r.error||r.imagesOnly)throw Error('请先完成模拟双拍。');
+  const plate={id:MealPair.identity(row),date:window.PlateAnalytics.dayOf(new Date(row.before.at)),meal:'午餐',window:'自选菜区',status:'valid',
+    waste:r.clear?[]:MealPair.dishes.map(({dish,category,after})=>({dish,category,grams:after}))};
+  await saveWeighed({plate,sales:[],sample:true},false)
+ },
+ existing(row){return book.records.find(({plate})=>plate.id===MealPair.identity(row))?.plate},
+ async review(row,done){
+  await loadedBook;
+  const r=MealPair.result(row),id=MealPair.identity(row);
+  if(row.origin==='sample'||r.error||r.imagesOnly)throw Error('请先核对两次净重。');
+  const existing=this.existing(row),image=await window.PairDesk.image(row.after.photo);
+  const detections=(await window.PairDesk.infer(row.after)).detections;
+  const seen=row.afterInput&&savedId(row.afterInput);
+  if(seen&&seen!==id&&entry(row.afterInput))throw Error('这张餐后照片已按单盘录入，请核对原记录。');
+  window.showTrayWeigh({id,detections,image,sample:false,existing,sales:combine(book,false)?.sales||[],
+   paired:r.remaining,defaults:{date:window.PlateAnalytics.dayOf(new Date(row.before.at)),meal:lastMeal||'午餐',window:lastWin||'自选菜区'},
+   async onSave({plate,sales}){
+    const sum=plate.waste.reduce((v,w)=>v+Math.round(100*w.grams),0);
+    if(sum!==Math.round(r.remaining*100))throw Error('各菜可食餐余合计应等于餐后净重 '+r.remaining+' g，若有骨头或纸巾，请剔除后复称。');
+    await saveWeighed({plate:{...plate,id},sales,sample:false},false);
+    if(row.afterInput)selectedImage.set(row.afterInput,id);
+    window.dispatchEvent(new CustomEvent('stationplate',{detail:{sample:false,id:row.tray,weight:r.remaining,time:row.after.at,photo:row.after.photo,origin:'双拍 · 已核对',pair:row.key}}));
+    window.syncButton();done()
+   }
+  })
+ },
+ show(row){
+  location.hash='home';navigate();
+  source='live';useLane(row.origin==='sample');
+  open('analysis',id('analysisWidget'))
+ }
+};
+
+window.dailySnapshot=demo=>demo?sim:combine(book,false);
 if(location.hash==='#ops')loadedBook.then(()=>setTimeout(openAdmin,30));
 
 
