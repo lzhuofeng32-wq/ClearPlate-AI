@@ -1,0 +1,36 @@
+<script>
+(() => {
+  let loading;
+  const initialize = async () => {
+    const moduleNode = document.getElementById('ort-cpu-js');
+    const factoryNode = document.getElementById('ort-cpu-factory');
+    const binaryNode = document.getElementById('ort-cpu-bin');
+    const moduleURL = URL.createObjectURL(new Blob([moduleNode.textContent], {type:'text/javascript'}));
+    try {
+      const s = binaryNode.textContent.trim();
+      let packed;
+      if (Uint8Array.fromBase64) packed = Uint8Array.fromBase64(s);
+      else {
+        const raw = atob(s);
+        packed = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) packed[i] = raw.charCodeAt(i);
+      }
+      const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const [api, binary] = await Promise.all([import(moduleURL), new Response(stream).arrayBuffer()]);
+      const factoryURL = URL.createObjectURL(new Blob([factoryNode.textContent], {type:'text/javascript'}));
+      // The session factory uses these URLs lazily after the API is requested.
+      const binaryURL = URL.createObjectURL(new Blob([binary], {type:'application/wasm'}));
+      api.env.wasm.wasmPaths = {mjs: factoryURL, wasm: binaryURL};
+      api.env.wasm.numThreads = 1;
+      api.env.wasm.proxy = false;
+      moduleNode.remove();
+      factoryNode.remove();
+      binaryNode.remove();
+      return api;
+    } finally {
+      URL.revokeObjectURL(moduleURL);
+    }
+  };
+  window.loadORT = () => loading ??= initialize().catch(e => { loading = undefined; throw e; });
+})();
+</script>
