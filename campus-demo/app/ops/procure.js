@@ -43,14 +43,28 @@ function verify(p){
 }
 const names={demo:'模拟数据',sample:'演示盘',live:'现场记录',mixed:'混合记录'};
 function exportPlan(plan){
- const rows=[['智眼识余 · 采购草稿',plan.date,names[plan.source]],['分析范围',plan.scope],['有效盘数',plan.count],['预留比例',plan.reserve+'%'],['用途','主要原料测算，需复核，未下单'],[],['原料名称','需求量 kg','可用库存 kg','建议采购 kg'],...plan.items.map(i=>[i.name,i.need,i.stock,i.buy]),[],['计划菜品','成品 kg'],...plan.dishes.map(d=>[d.name,d.kg])];
+ const saved=Number.isSafeInteger(plan.id)&&plan.id>0;
+ const version=saved?'#'+plan.id:'未保存';
+ // Sum line items after applying each ingredient's own stock and reserve.
+ const total=key=>rnd(plan.items.reduce((sum,item)=>sum+item[key],0));
+ const rows=[
+  ['智眼识余 · 采购草稿',plan.date,names[plan.source]],
+  ['草稿状态',saved?'已保存':'未保存'],['草稿编号',saved?version:'—'],
+  ['保存人',saved?plan.author:'—'],['保存时间',saved?plan.createdAt:'—'],
+  ['分析范围',plan.scope],['有效盘数',plan.count],['预留比例',plan.reserve+'%'],
+  ['用途','主要原料测算，需复核，未下单'],[],
+  ['原料名称','需求量 kg','可用库存 kg','建议采购 kg'],
+  ...plan.items.map(i=>[i.name,i.need,i.stock,i.buy]),
+  ['原料合计',total('need'),total('stock'),total('buy')],[],
+  ['计划菜品','成品 kg'],...plan.dishes.map(d=>[d.name,d.kg])
+ ];
  const safe=value=>{
   const s=String(value);
   return '"'+(/^\s*[=+\-@＝＋－＠]/.test(s)?"'":"")+s.replaceAll('"','""')+'"'
  };
  const csv=rows.map(r=>r.map(safe).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
- a.href=url;a.download='智眼识余-'+names[plan.source]+'-'+plan.date+'-采购草稿.csv';a.click();
+ a.href=url;a.download='智眼识余-'+names[plan.source]+'-'+plan.date+'-采购草稿-'+version+'.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1200)
 }
 window.hlPurchase={start,calc,verify,exportPlan,names,rnd}
