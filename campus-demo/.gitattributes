@@ -1,0 +1,15 @@
+*.js text eol=lf
+*.py text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.jpg binary
+*.webp binary
+*.png binary
+*.mp4 binary
+*.onnx binary
+*.wasm binary
+*.gz binary
+vendor/** linguist-vendored
+vendor/three/*.js -diff
+vendor/onnx/*.mjs -diff
+vendor/onnx/ThirdPartyNotices.txt -diff

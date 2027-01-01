@@ -1,0 +1,16 @@
+ml/decode.js
+campus.js
+guide/avatar.js
+guide/models.js
+guide/asr.js
+guide/dialogue.js
+guide/audio.js
+guide/panel.js
+tray.js
+insights/feed.js
+insights/engine.js
+insights/dashboard.js
+ops/weigh.js
+ops/procure.js
+ops/admin.js
+camera.js
